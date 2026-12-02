@@ -711,7 +711,7 @@ const WA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli"
 const WA_AUDIENS = { "": "Tidak", semua: "Semua donatur", sedekah: "Donatur yang pernah sedekah", pundi: "Donatur Pundi Sedekah" };
 const WA_MODE = { sekarang: "Sekarang", sekali: "Nanti", harian: "Harian", mingguan: "Mingguan", bulanan: "Bulanan" };
 const WA_JENIS = [["teks", "Pesan biasa"], ["pengumuman", "Pengumuman"], ["hadits", "Hadits"], ["ayat", "Ayat"]];
-const WA_TABS = [["kirim", "Kirim pesan"], ["jadwal", "Terjadwal"], ["riwayat", "Riwayat"], ["kontak", "Kontak"], ["grup", "Grup"], ["berhenti", "Berhenti"]];
+const WA_TABS = [["kirim", "Kirim pesan"], ["jadwal", "Terjadwal"], ["materi", "Materi (Excel)"], ["riwayat", "Riwayat"], ["kontak", "Kontak"], ["grup", "Grup"], ["berhenti", "Berhenti"]];
 const WA_SHEET_CONTOH = "https://docs.google.com/spreadsheets/d/…/edit#gid=0";
 let WA_TAB = "kirim", WA_DATA = null;
 // Isian composer disimpan agar tidak hilang saat pindah tab
@@ -793,9 +793,112 @@ VIEWS.pesanwa = async () => {
     <div id="wa_body"></div>`);
   $(".wa-tabs .on")?.scrollIntoView({ inline: "center", block: "nearest" });
   $$("[data-watab]").forEach((b) => b.onclick = () => { WA_TAB = b.dataset.watab; if (location.hash !== "#pesanwa") history.replaceState(null, "", "#pesanwa"); VIEWS.pesanwa(); });
-  const view = { kirim: waKirim, jadwal: waJadwal, riwayat: waRiwayat, kontak: waKontak, grup: waGrup, berhenti: waBerhenti }[WA_TAB] || waKirim;
+  const view = { kirim: waKirim, jadwal: waJadwal, materi: waMateri, riwayat: waRiwayat, kontak: waKontak, grup: waGrup, berhenti: waBerhenti }[WA_TAB] || waKirim;
   await view(d, qs);
 };
+
+// ================= Tab: Materi (impor Excel) =================
+// Membaca .xlsx langsung di peramban (zip + XML), tanpa pustaka tambahan.
+async function bacaZipXlsx(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("File bukan .xlsx yang valid.");
+  const n = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const berkas = {};
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const metode = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true);
+    const elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), loff = dv.getUint32(p + 42, true);
+    const nama = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + elen + clen;
+    const mulai = loff + 30 + dv.getUint16(loff + 26, true) + dv.getUint16(loff + 28, true);
+    const data = u8.subarray(mulai, mulai + csize);
+    if (metode === 0) berkas[nama] = data;
+    else if (metode === 8) berkas[nama] = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+  }
+  return berkas;
+}
+async function bacaXlsxKategori(file) {
+  const berkas = await bacaZipXlsx(await file.arrayBuffer());
+  const xml = (nama) => (berkas[nama] ? new DOMParser().parseFromString(new TextDecoder().decode(berkas[nama]), "application/xml") : null);
+  const wb = xml("xl/workbook.xml");
+  if (!wb) throw new Error("File bukan .xlsx yang valid.");
+  const rel = xml("xl/_rels/workbook.xml.rels"), relMap = {};
+  if (rel) for (const r of Array.from(rel.getElementsByTagName("Relationship"))) relMap[r.getAttribute("Id")] = r.getAttribute("Target");
+  const sst = [], ss = xml("xl/sharedStrings.xml");
+  if (ss) for (const si of Array.from(ss.getElementsByTagName("si"))) sst.push(Array.from(si.getElementsByTagName("t")).map((t) => t.textContent).join(""));
+  const hasil = [];
+  for (const s of Array.from(wb.getElementsByTagName("sheet"))) {
+    const target = relMap[s.getAttribute("r:id")] || "";
+    const sh = xml("xl/" + target.replace(/^\/?xl\//, ""));
+    if (!sh) continue;
+    const pesan = [];
+    for (const c of Array.from(sh.getElementsByTagName("c"))) {
+      if (!/^A\d+$/.test(c.getAttribute("r") || "")) continue;
+      const tipe = c.getAttribute("t"), v = c.getElementsByTagName("v")[0]?.textContent ?? "";
+      let teks = tipe === "s" ? (sst[Number(v)] ?? "") : tipe === "inlineStr" ? Array.from(c.getElementsByTagName("t")).map((t) => t.textContent).join("") : v;
+      teks = String(teks).trim();
+      if (teks) pesan.push(teks);
+    }
+    if (pesan.length && /^(pesan|isi|message)$/i.test(pesan[0])) pesan.shift();
+    if (pesan.length) hasil.push({ nama: String(s.getAttribute("name") || "").trim(), pesan });
+  }
+  return hasil;
+}
+// Pembaca CSV sederhana: hanya kolom pertama yang dipakai (tanda kutip dan baris baru di dalam sel didukung)
+function bacaCsvKategori(teks, nama) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < teks.length; i++) {
+    const c = teks[i];
+    if (q) { if (c === '"') { if (teks[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === "," || c === ";") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && teks[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  const pesan = rows.map((r) => String(r[0] || "").trim()).filter(Boolean);
+  if (pesan.length && /^(pesan|isi|message)$/i.test(pesan[0])) pesan.shift();
+  return pesan.length ? [{ nama: nama.replace(/\.csv$/i, "").trim(), pesan }] : [];
+}
+async function waMateri() {
+  const d = await api("admin/wa/materi");
+  $("#wa_body").innerHTML = `<div class="panel"><h2>Materi pesan dari Excel</h2>
+    <p class="hint" style="margin-top:0">Satu lembar (sheet) Excel menjadi satu <b>kategori</b>. Setiap baris di kolom A adalah satu pesan, dikirim berurutan dari baris pertama. Baris berjudul <b>pesan</b> dilewati. Pakai jadwal <b>Harian</b>: setiap hari satu pesan, dan setelah pesan terakhir kembali ke pesan pertama. Format yang diterima: .xlsx, atau .csv (satu kategori dengan nama file).</p>
+    <div class="acts"><label class="btn ghost sm" style="cursor:pointer">Impor dari Excel<input type="file" id="mt_file" accept=".xlsx,.csv" hidden></label></div>
+    <div class="tw" style="margin-top:12px"><table class="t"><thead><tr><th>Kategori</th><th class="num">Pesan</th><th>Contoh pesan</th><th></th></tr></thead><tbody>
+    ${d.kategori.map((k) => `<tr><td><b>${esc(k.nama)}</b></td><td class="num">${k.jumlah}</td><td><small>${esc(k.contoh)}</small></td>
+      <td class="wa-act"><button class="btn ghost xs" data-matdel="${esc(k.nama)}" style="color:var(--danger)">Hapus</button></td></tr>`).join("")
+      || `<tr><td colspan="4" class="hint" style="text-align:center;padding:24px">Belum ada materi. Impor file Excel untuk memulai.</td></tr>`}</tbody></table></div></div>`;
+  $("#mt_file").onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    try {
+      const hasil = /\.csv$/i.test(f.name) ? bacaCsvKategori(await f.text(), f.name) : await bacaXlsxKategori(f);
+      matPratinjau(hasil);
+    } catch (er) { toast(er.message || "File tidak bisa dibaca"); }
+  };
+  $$("[data-matdel]").forEach((b) => b.onclick = () => waTry(b, async () => {
+    await api(`admin/wa/materi/${encodeURIComponent(b.dataset.matdel)}`, { method: "DELETE" }); toast("Kategori dihapus"); await waMateri();
+  }));
+}
+function matPratinjau(hasil) {
+  const bersih = hasil.filter((k) => k.pesan.length);
+  if (!bersih.length) throw new Error("Tidak ada pesan yang terbaca. Pastikan pesan ada di kolom A.");
+  const nama = bersih.map((k) => k.nama.toLowerCase());
+  if (nama.some((n, i) => nama.indexOf(n) !== i)) throw new Error("Ada dua lembar dengan nama kategori yang sama. Ubah namanya di Excel.");
+  if (bersih.some((k) => !k.nama || k.nama.length > 40)) throw new Error("Nama lembar kosong atau lebih dari 40 karakter.");
+  modal("Pratinjau impor materi", `<p class="hint" style="margin-top:0">Kategori yang akan disimpan. Impor ulang kategori yang sama akan menggantikan isinya.</p>
+    ${bersih.map((k) => `<div class="panel" style="margin-bottom:10px"><b>${esc(k.nama)}</b> <small>${k.pesan.length} pesan</small>
+      <ol style="margin:8px 0 0 18px">${k.pesan.slice(0, 3).map((x) => `<li><small>${esc(x.slice(0, 140))}${x.length > 140 ? "…" : ""}</small></li>`).join("")}</ol>${k.pesan.length > 3 ? `<small class="hint">dan ${k.pesan.length - 3} pesan lainnya</small>` : ""}</div>`).join("")}`,
+    `<button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" id="mt_simpan">Simpan ${bersih.length} kategori</button>`, true);
+  $("#mt_simpan").onclick = (e) => waTry(e.target, async () => {
+    const r = await api("admin/wa/materi/impor", { method: "POST", body: { kategori: bersih } });
+    closeModal(); toast(`${r.kategori} kategori (${r.pesan} pesan) tersimpan`); await waMateri();
+  });
+}
 
 // ================= Tab: Kirim pesan =================
 function waTarget() {
@@ -846,7 +949,7 @@ async function waKirim() {
 
     <div class="panel" style="margin-top:16px"><h2>2. Isi pesan</h2>
       <div class="wa-grid">${field("wa_judul", "Judul (untuk catatan admin)", WA_C.judul, { ph: "Contoh: Hadits harian, Undangan kajian" })}${field("wa_jenis", "Jenis", WA_C.jenis, { sel: WA_JENIS })}</div>
-      <div class="wa-seg" style="margin-top:12px">${[["tulis", "Tulis pesan"], ["sheet", "Ambil dari Google Sheet"]].map(([k, l]) => `<button class="${WA_C.sumber === k ? "on" : ""}" data-sumber="${k}">${l}</button>`).join("")}</div>
+      <div class="wa-seg" style="margin-top:12px">${[["tulis", "Tulis pesan"], ["sheet", "Ambil dari Google Sheet"], ["kategori", "Kategori dari Excel"]].map(([k, l]) => `<button class="${WA_C.sumber === k ? "on" : ""}" data-sumber="${k}">${l}</button>`).join("")}</div>
       <div id="wa_isi_box" style="margin-top:12px"></div></div>
 
     <div class="panel" style="margin-top:16px"><h2>3. Waktu kirim</h2>
@@ -894,7 +997,19 @@ async function waKirim() {
 
   // ---- isi ----
   const isiBox = () => {
-    if (WA_C.sumber === "sheet") {
+    if (WA_C.sumber === "kategori") {
+      $("#wa_isi_box").innerHTML = `<p class="hint">Memuat kategori…</p>`;
+      api("admin/wa/materi").then((d) => {
+        if (WA_C.sumber !== "kategori") return;
+        $("#wa_isi_box").innerHTML = !d.kategori.length
+          ? `<p class="hint">Belum ada kategori. Impor file Excel di tab <b>Materi (Excel)</b> dulu.</p><div class="acts"><button class="btn ghost sm" data-goto="materi">Buka tab Materi</button></div>`
+          : `<label class="f">Kategori pesan</label><select id="wa_kat_pilih">${d.kategori.map((k) => `<option value="${esc(k.nama)}" ${WA_C.kategori === k.nama ? "selected" : ""}>${esc(k.nama)} (${k.jumlah} pesan)</option>`).join("")}</select>
+          <p class="hint">Pilih <b>Waktu: Harian</b>. Setiap hari satu pesan dikirim berurutan. Setelah pesan terakhir, kembali ke pesan pertama.</p>`;
+        $("#wa_kat_pilih")?.addEventListener("change", (e) => { WA_C.kategori = e.target.value; });
+        $("#wa_isi_box [data-goto]")?.addEventListener("click", (e) => { e.preventDefault(); WA_TAB = "materi"; VIEWS.pesanwa(); });
+        if (!WA_C.kategori && d.kategori.length) WA_C.kategori = d.kategori[0].nama;
+      });
+    } else if (WA_C.sumber === "sheet") {
       $("#wa_isi_box").innerHTML = `<div class="wa-grid">${field("wa_sheet", "Tautan Google Sheet", WA_C.sheet_url, { ph: WA_SHEET_CONTOH, full: true })}${field("wa_kat", "Kategori (opsional)", WA_C.kategori, { ph: "hadits / ayat / kosongkan untuk semua" })}</div>
         <p class="hint">Bagikan Sheet dengan akses <b>"Siapa saja yang memiliki link"</b> (Pelihat). Baris pertama berisi judul kolom: <span class="mono">judul, arab, terjemah, sumber, faedah, kategori, gambar</span>, atau satu kolom <span class="mono">pesan</span>. Satu baris = satu materi, dikirim bergiliran. Bisa memakai {nama}.</p>
         <div class="acts"><button class="btn ghost sm" id="wa_cek_sheet">Cek Sheet</button></div><div id="wa_sheet_hasil"></div>`;
@@ -956,7 +1071,7 @@ async function waJadwal(d) {
     <div class="tw"><table class="t"><thead><tr><th>Judul</th><th>Penerima</th><th>Jadwal</th><th>Materi</th><th class="num">Terkirim</th><th class="num">Gagal</th><th></th></tr></thead><tbody>
     ${list.map((j) => `<tr class="${j.aktif ? "" : "wa-off"}"><td><b>${esc(j.judul)}</b><small>${esc(WA_JENIS.find((x) => x[0] === j.jenis)?.[1] || j.jenis)}${j.aktif ? "" : " · nonaktif"}</small>${j.catatan ? `<small style="color:var(--danger)">${esc(j.catatan)}</small>` : ""}</td>
       <td>${esc(waTargetText(j.target))}</td><td>${esc(waJadwalText(j))}</td>
-      <td>${j.sumber === "sheet" ? `Google Sheet${j.kategori ? " · " + esc(j.kategori) : ""}<small>giliran ke-${(j.baris_idx || 0) + 1}</small>` : `${j.baris} pesan<small>giliran ke-${((j.baris_idx || 0) % Math.max(1, j.baris)) + 1}</small>`}</td>
+      <td>${j.sumber === "kategori" ? `Kategori Excel · ${esc(j.kategori)}<small>giliran ke-${(j.baris_idx || 0) + 1}</small>` : j.sumber === "sheet" ? `Google Sheet${j.kategori ? " · " + esc(j.kategori) : ""}<small>giliran ke-${(j.baris_idx || 0) + 1}</small>` : `${j.baris} pesan<small>giliran ke-${((j.baris_idx || 0) % Math.max(1, j.baris)) + 1}</small>`}</td>
       <td class="num">${j.terkirim}</td><td class="num">${j.gagal}${j.gagal ? `<br><button class="btn ghost xs" data-ulang="${j.id}">Kirim ulang</button>` : ""}</td>
       <td class="wa-act"><button class="btn ghost xs" data-now="${j.id}">Kirim materi berikutnya</button><button class="btn ghost xs" data-aktif="${j.id}" data-on="${j.aktif ? 0 : 1}">${j.aktif ? "Nonaktifkan" : "Aktifkan"}</button><button class="btn ghost xs" data-hapus="${j.id}" style="color:var(--danger)">Hapus</button></td></tr>`).join("")
       || `<tr><td colspan="7" class="hint" style="text-align:center;padding:24px">Belum ada jadwal. Buat di tab Kirim pesan, lalu pilih waktu Harian, Mingguan, atau Bulanan.</td></tr>`}</tbody></table></div></div>`;
