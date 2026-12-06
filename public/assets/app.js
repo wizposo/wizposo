@@ -327,7 +327,7 @@ route(/^#\/c\/([\w-]+)$/, async (slug) => {
       ${c.target ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}
       <div class="dstat"><div><b>${c.donatur}</b>donasi</div><div><b>${c.sisa_hari != null ? c.sisa_hari : "Terus"}</b>${c.sisa_hari != null ? "hari lagi" : "dibuka"}</div><div><b>${arts.length + c.updates.length}</b>laporan</div></div>
     </div>
-    <div class="sec"><h2>Tentang program</h2></div><div class="card story">${story(c.cerita || c.ringkas)}</div>
+    <div class="sec"><h2>Tentang program</h2></div><div class="card story">${c.blok && c.blok.length ? renderBlocks(c.blok) : story(c.cerita || c.ringkas)}</div>
     ${arts.length ? `<div class="sec"><h2>Dokumentasi penyaluran</h2><span class="hint" style="margin:0">${arts.length} laporan</span></div>${arts.slice(0, 1).map((a) => artCard(a, true)).join("")}${arts.slice(1).map(artRow).join("")}` : ""}
     ${c.updates.length ? `<div class="sec"><h2>Kabar terbaru</h2></div><div class="card"><div class="tl">${c.updates.map((u) => `<div class="it"><small>${tgl(u.created_at)}</small><b>${esc(u.judul)}</b>${u.isi ? `<p>${esc(u.isi)}</p>` : ""}</div>`).join("")}</div></div>` : ""}
     <div class="sec"><h2>Doa & donatur</h2><span class="hint" style="margin:0">${c.donatur} donasi</span></div>

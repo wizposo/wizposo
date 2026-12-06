@@ -421,8 +421,44 @@ async function ogSiapkan(jenis, rows) {
   } finally { OG_JALAN = false; }
 }
 
+const CER_BLK = { p: "Paragraf", h: "Subjudul", img: "Gambar", video: "Video", quote: "Kutipan / testimoni" };
+// Editor blok untuk "Cerita program": daftar blok berurutan, dirender ulang setiap ada perubahan.
+function cerBlokEditor(blocks, st) {
+  const draw = () => {
+    $("#c_blk").innerHTML = blocks.map((b, i) => `<div class="blk" data-i="${i}"><div class="bh"><b>${CER_BLK[b.t]}</b>
+        <button class="btn ghost xs" data-mv="-1" ${i ? "" : "disabled"} aria-label="Naik">↑</button><button class="btn ghost xs" data-mv="1" ${i < blocks.length - 1 ? "" : "disabled"} aria-label="Turun">↓</button><button class="btn danger xs" data-rm aria-label="Hapus blok">✕</button></div>
+      ${b.t === "p" ? `<div class="inp"><textarea rows="4" data-k="text" placeholder="Tulis paragraf. Tulis **teks** untuk huruf tebal.">${esc(b.text || "")}</textarea></div>` : ""}
+      ${b.t === "h" ? `<div class="inp"><input data-k="text" value="${esc(b.text || "")}" placeholder="Subjudul"></div>` : ""}
+      ${b.t === "quote" ? `<div class="inp"><textarea rows="2" data-k="text" placeholder="Ucapan penerima manfaat…">${esc(b.text || "")}</textarea></div><div class="inp" style="margin-top:6px"><input data-k="by" value="${esc(b.by || "")}" placeholder="Nama / keterangan"></div>` : ""}
+      ${b.t === "img" ? `<img src="${b.src}" alt="" class="bimg"><div class="inp" style="margin-top:6px"><input data-k="caption" value="${esc(b.caption || "")}" placeholder="Keterangan foto (opsional)"></div>` : ""}
+      ${b.t === "video" ? `<div class="inp"><input data-k="url" value="${esc(b.url || "")}" placeholder="Tempel tautan video: YouTube, Facebook, Instagram, TikTok, Google Drive, atau Vimeo"></div>
+        ${st.video_upload ? `<label class="btn ghost xs" style="margin-top:6px;cursor:pointer">atau unggah file video (MP4, maks 95 MB)<input type="file" accept="video/mp4,video/webm,video/quicktime" data-vf hidden></label><span class="hint" data-vp></span>` : `<div class="hint">Untuk sekarang, unggah video ke YouTube lalu tempel tautannya.</div>`}
+        ${b.url && b.url.startsWith("/api/file/") ? `<video src="${b.url}" controls preload="metadata" class="bimg"></video>` : ""}
+        <div class="inp" style="margin-top:6px"><input data-k="caption" value="${esc(b.caption || "")}" placeholder="Keterangan video (opsional)"></div>` : ""}</div>`).join("")
+      || `<p class="hint">Belum ada isi. Tambahkan paragraf, gambar, atau video di bawah.</p>`;
+    $$("#c_blk .blk").forEach((el) => {
+      const i = +el.dataset.i;
+      $$("[data-k]", el).forEach((inp) => inp.oninput = () => (blocks[i][inp.dataset.k] = inp.value));
+      $$("[data-mv]", el).forEach((btn) => btn.onclick = () => { const j = i + +btn.dataset.mv; [blocks[i], blocks[j]] = [blocks[j], blocks[i]]; draw(); });
+      $("[data-rm]", el).onclick = () => { blocks.splice(i, 1); draw(); };
+      const vf = $("[data-vf]", el);
+      if (vf) vf.onchange = () => uploadVideo(vf.files[0], $("[data-vp]", el)).then((url) => { if (url) { blocks[i].url = url; draw(); } });
+    });
+  };
+  draw();
+  $$("[data-cadd]").forEach((b) => b.onclick = () => { blocks.push({ t: b.dataset.cadd, text: "", url: "", caption: "" }); draw(); $("#c_blk .blk:last-child textarea, #c_blk .blk:last-child input")?.focus(); });
+  $("#c_imgs").onchange = async () => {
+    for (const f of [...$("#c_imgs").files]) {
+      toast("Mengunggah " + f.name + "…");
+      try { const data = await resizeImage(f); const mid = (await api("admin/media", { method: "POST", body: { gambar: data } })).id; blocks.push({ t: "img", media_id: mid, src: data, caption: "" }); draw(); }
+      catch (e) { mErr(e.message); }
+    }
+    $("#c_imgs").value = "";
+  };
+}
 async function campForm(c = {}) {
   const gal = galeriState(c);
+  const st = await api("admin/settings").catch(() => ({}));
   const kats = [...new Set(["Zakat", "Infak", "Sedekah", "Kesehatan", "Pendidikan", "Ekonomi", "Dakwah", "Kemanusiaan", "Pembangunan", "Fidyah", ...CAMPS.map((x) => x.kategori).filter(Boolean)])];
   modal(c.id ? "Ubah program" : "Program baru", `<datalist id="kats">${kats.map((k) => `<option value="${esc(k)}">`).join("")}</datalist>
     <label class="f">Gambar program <small>(rasio 16:9 paling pas)</small></label><div id="c_gal"></div>
@@ -431,15 +467,24 @@ async function campForm(c = {}) {
     ${field("c_target", "Target (kosongkan bila tanpa target)", c.target || "", { pre: "Rp", num: true })}${field("c_batas", "Batas waktu (opsional)", c.batas || "", { type: "date" })}${field("c_komisi", "Komisi afiliator (%) – kosongkan untuk persen umum", c.komisi_persen != null ? String(c.komisi_persen) : "", { hint: "Hanya untuk donasi lewat afiliator pada program ini." })}
     ${field("c_ikon", "Ikon cadangan", c.ikon || "heart", { sel: IKON.map((i) => [i, i]) })}${field("c_status", "Status", c.status || "aktif", { sel: [["aktif", "Aktif (tampil)"], ["draft", "Draf (tersembunyi)"], ["selesai", "Selesai (arsip)"]] })}
     ${field("c_urut", "Urutan tampil", c.urutan || 100, { num: true })}<div><label class="chk"><input type="checkbox" id="c_ung" ${c.unggulan ? "checked" : ""}> Tampilkan di "Program pilihan"</label></div>
-    ${field("c_cerita", "Cerita program", c.cerita || "", { area: true, rows: 8, full: true, hint: "Pisahkan paragraf dengan baris kosong. Tulis **teks** untuk huruf tebal." })}</div>
+    </div>
+    <label class="f">Cerita program <small>(paragraf, subjudul, gambar, video, dan kutipan; disusun berurutan seperti artikel)</small></label>
+    <div id="c_blk"></div>
+    <div class="addbar"><span class="hint">Tambah:</span>
+      <button class="btn ghost xs" data-cadd="p">+ Paragraf</button><button class="btn ghost xs" data-cadd="h">+ Subjudul</button>
+      <label class="btn ghost xs" style="cursor:pointer">+ Gambar<input type="file" id="c_imgs" accept="image/*" multiple hidden></label>
+      <button class="btn ghost xs" data-cadd="video">+ Video</button><button class="btn ghost xs" data-cadd="quote">+ Kutipan</button></div>
     ${c.id ? `<div class="sect">Kabar terbaru</div><div class="list" id="upd"></div><div class="fg">${field("u_judul", "Judul kabar", "", { full: true, ph: "Contoh: Alhamdulillah, bantuan tahap 1 disalurkan" })}${field("u_isi", "Isi kabar", "", { area: true, full: true })}</div>
       <button class="btn ghost sm" style="margin-top:8px" id="u_add">${ic("plus")} Terbitkan kabar</button>` : ""}`,
     `${c.id ? `<button class="btn danger sm" id="c_del" style="margin-right:auto">Hapus</button><a class="btn ghost sm" href="/c/${esc(c.slug)}" target="_blank" rel="noopener">${ic("ext")} Lihat</a>` : ""}<button class="btn primary sm" id="c_save">Simpan</button>`);
   bindMoney("c_target");
   galeriEditor("#c_gal", gal);
+  const cerBlok = (c.blok && c.blok.length ? c.blok.map((b) => (b.t === "img" ? { ...b, src: "/api/media/" + b.media_id } : { ...b }))
+    : (c.cerita ? c.cerita.split(/\n{2,}/).map((t) => ({ t: "p", text: t })) : [{ t: "p", text: "" }]));
+  cerBlokEditor(cerBlok, st);
   $("#c_save").onclick = (e) => busy(e.target, async () => {
     const body = { judul: val("c_judul"), ringkas: val("c_ringkas"), jenis_dana: val("c_jenis"), kategori: val("c_kat"), target: num(val("c_target")), batas: val("c_batas"),
-      ikon: val("c_ikon"), status: val("c_status"), urutan: num(val("c_urut")), komisi_persen: val("c_komisi") === "" ? null : val("c_komisi").replace(",", "."), unggulan: $("#c_ung").checked, cerita: $("#c_cerita").value, cover_id: gal.cover, galeri: gal.ids, slug: c.slug };
+      ikon: val("c_ikon"), status: val("c_status"), urutan: num(val("c_urut")), komisi_persen: val("c_komisi") === "" ? null : val("c_komisi").replace(",", "."), unggulan: $("#c_ung").checked, blok: cerBlok.map(({ src, ...b }) => b), cover_id: gal.cover, galeri: gal.ids, slug: c.slug };
     await api(c.id ? "admin/campaigns/" + c.id : "admin/campaigns", { method: c.id ? "PUT" : "POST", body }); closeModal(); toast("Program disimpan"); VIEWS.program();
   });
   if (!c.id) return;
