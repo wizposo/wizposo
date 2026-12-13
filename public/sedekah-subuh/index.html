@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sahabat Sedekah Subuh Poso · WIZ Cabang Poso</title>
+<meta name="description" content="Biasakan sedekah setiap pagi bersama Sahabat Sedekah Subuh WIZ Cabang Poso. Mulai dari Rp1.000, gratis, dan laporan penyaluran dibagikan di grup WhatsApp.">
+<meta property="og:title" content="Sahabat Sedekah Subuh Poso · WIZ Cabang Poso">
+<meta property="og:description" content="Sedekah setiap Subuh mulai Rp1.000. Gabung grup WhatsApp dan terima pengingat, dzikir pagi, serta laporan penyaluran.">
+<meta property="og:image" content="https://wizposo.pages.dev/assets/logo.png">
+<link rel="icon" type="image/png" href="/assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap">
+<style>
+  :root{--green:#046B5C;--green-d:#03483E;--green-50:#E6F2EF;--orange:#F7941D;--orange-d:#D9770E;--ink:#1B2925;--muted:#5B6A66;--bg:#F3F7F5;--card:#FFFFFF;--line:#E1E8E5;--r:18px}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;font-size:16px}
+  img{max-width:100%;display:block}
+  .wrap{max-width:880px;margin:0 auto;padding:0 18px}
+  header.top{background:var(--card);border-bottom:1px solid var(--line)}
+  header.top .wrap{display:flex;align-items:center;justify-content:space-between;min-height:64px}
+  header.top img{height:36px;width:auto}
+  header.top a.mini{font-size:14px;font-weight:700;color:var(--green);text-decoration:none}
+  .hero{background:linear-gradient(160deg,var(--green) 0%,var(--green-d) 100%);color:#fff;padding:48px 0 56px;text-align:center}
+  .hero .label{display:inline-block;font-size:13px;letter-spacing:.04em;font-weight:700;background:rgba(255,255,255,.14);padding:6px 14px;border-radius:999px;margin-bottom:18px}
+  .hero h1{font-size:clamp(28px,5vw,42px);line-height:1.2;margin:0 0 14px;font-weight:800}
+  .hero p.lead{font-size:17px;max-width:620px;margin:0 auto 26px;opacity:.95}
+  .btn{display:inline-block;background:var(--orange);color:#fff;font-weight:800;text-decoration:none;padding:15px 26px;border-radius:14px;font-size:16px;box-shadow:0 6px 18px rgba(247,148,29,.35)}
+  .btn:hover{background:var(--orange-d)}
+  .btn.ghost{background:transparent;color:var(--green);border:2px solid var(--green);box-shadow:none}
+  .note{font-size:13px;opacity:.9;margin-top:12px}
+  .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:-26px auto 0;max-width:880px;padding:0 18px;position:relative}
+  .strip div{background:var(--card);border-radius:14px;padding:14px 12px;text-align:center;font-size:14px;font-weight:700;color:var(--green-d);box-shadow:0 4px 16px rgba(16,40,35,.08)}
+  section{padding:44px 0}
+  section h2{font-size:clamp(22px,4vw,30px);line-height:1.25;margin:0 0 10px;color:var(--green-d)}
+  section p.sub{color:var(--muted);margin:0 0 22px}
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+  .card h3{margin:0 0 6px;font-size:17px;color:var(--green-d)}
+  .card p{margin:0;color:var(--muted);font-size:15px}
+  blockquote{margin:22px 0 0;padding:18px 20px;background:var(--green-50);border-left:4px solid var(--green);border-radius:0 14px 14px 0;font-family:"Amiri",serif;font-size:20px;line-height:1.7}
+  blockquote cite{display:block;font-family:var(--font);font-size:13px;color:var(--muted);margin-top:8px;font-style:normal}
+  ul.benefit{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:10px}
+  ul.benefit li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px 46px;position:relative;font-size:15px}
+  ul.benefit li:before{content:"✓";position:absolute;left:16px;top:13px;width:22px;height:22px;border-radius:50%;background:var(--green);color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .chat{max-width:360px;margin:0 auto 24px;background:#E5DDD5;border-radius:18px;padding:16px;display:grid;gap:10px;font-size:14px}
+  .bubble{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 1px rgba(0,0,0,.08);max-width:92%}
+  .bubble.me{justify-self:end;background:#DCF8C6}
+  .bubble small{display:block;color:#7b8a86;font-size:11px;text-align:right;margin-top:4px}
+  .tags{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+  .tags span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--green-d)}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:0 0 24px}
+  .stats div{background:var(--green-50);border-radius:14px;padding:16px;text-align:center}
+  .stats b{display:block;font-size:22px;color:var(--green-d)}
+  .stats span{font-size:13px;color:var(--muted)}
+  .faq details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:10px}
+  .faq summary{font-weight:700;cursor:pointer;color:var(--green-d)}
+  .faq details p{margin:10px 0 0;color:var(--muted);font-size:15px}
+  .cta{background:var(--green-50);border-radius:var(--r);padding:30px 22px;text-align:center}
+  .cta h2{margin-bottom:8px}
+  .cta .alt{margin-top:18px;font-size:14px;color:var(--muted)}
+  footer{padding:30px 0 60px;font-size:14px;color:var(--muted);text-align:center}
+  footer img{height:44px;margin:0 auto 12px}
+  footer a{color:var(--green);font-weight:700}
+  @media (max-width:640px){
+    .strip{grid-template-columns:repeat(2,1fr)}
+    .cards{grid-template-columns:1fr}
+    .hero{padding:36px 0 44px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <img src="/assets/logo.png" alt="WIZ Cabang Poso">
+    <a class="mini" data-donasi href="https://wizposo.pages.dev/c/sedekah-subuh">Sedekah Subuh</a>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <span class="label">Komunitas Sahabat Sedekah Subuh · Poso</span>
+      <h1>Jadikan sedekah Subuh kebiasaan setiap hari</h1>
+      <p class="lead">Bergabunglah bersama Sahabat Sedekah Subuh WIZ Cabang Poso. Mulai dari Rp1.000, sedekah bisa dilakukan kapan saja, dan Anda tetap mendapat pengingat setiap pagi.</p>
+      <a class="btn" href="https://chat.whatsapp.com/EpVmDBIi8Sb4WJCzAhZ98o">Gabung Grup WhatsApp Sahabat Sedekah</a>
+      <div class="note">Gratis. Hanya pengingat dan laporan. Anda boleh keluar kapan saja.</div>
+    </div>
+  </div>
+
+  <div class="strip">
+    <div>Sedekah mulai Rp1.000</div>
+    <div>Bisa rutin setiap hari</div>
+    <div>Laporan penyaluran terbuka</div>
+    <div>Didoakan dalam program Subuh</div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>Mengapa waktu Subuh?</h2>
+      <p class="sub">Waktu yang tenang dan penuh berkah, saat hati paling mudah diajak untuk memberi.</p>
+      <div class="cards">
+        <div class="card"><h3>Waktu yang diberkahi</h3><p>Pagi hari adalah waktu yang dekat dengan doa dan ibadah. Sedekah di waktu ini menguatkan niat sepanjang hari.</p></div>
+        <div class="card"><h3>Membantu banyak orang</h3><p>Sedekah yang kecil, jika dilakukan bersama, bisa menjangkau keluarga yang membutuhkan di Poso dan sekitarnya.</p></div>
+        <div class="card"><h3>Membentuk kebiasaan</h3><p>Menyisihkan sedikit setiap pagi melatih kita untuk konsisten, bukan menunggu punya banyak dulu.</p></div>
+        <div class="card"><h3>Melembutkan hati</h3><p>Kebiasaan memberi menumbuhkan kepedulian kepada sesama, di keluarga maupun di lingkungan.</p></div>
+      </div>
+      <blockquote>
+        “Tidaklah hari itu terbit, kecuali dua malaikat turun menyeru: ‘Ya Allah, berilah ganti bagi orang yang berinfak.’”
+        <cite>HR. Bukhari dan Muslim</cite>
+      </blockquote>
+    </div>
+  </section>
+
+  <section style="background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+    <div class="wrap">
+      <h2>Apa yang Anda dapatkan di grup?</h2>
+      <p class="sub">Grup dikelola admin WIZ Cabang Poso, sehingga isinya tetap rapi dan bermanfaat.</p>
+      <ul class="benefit">
+        <li>Pengingat sedekah setiap Subuh</li>
+        <li>Motivasi harian untuk tetap konsisten</li>
+        <li>Dzikir pagi bersama</li>
+        <li>Laporan penyaluran dari lapangan</li>
+        <li>Tausiyah singkat seusai Subuh</li>
+      </ul>
+      <div class="chat">
+        <div class="bubble">Assalamu’alaikum Sahabat Sedekah Subuh. Jangan lupa sedekah pagi ini, sekecil apa pun insya Allah berkah. 🌅<small>04:30</small></div>
+        <div class="bubble me">Alhamdulillah, sudah saya sisihkan Rp5.000.<small>04:52</small></div>
+        <div class="bubble">Laporan penyaluran pekan ini sudah kami unggah: bantuan sembako untuk keluarga dhuafa di Poso. Terima kasih.<small>07:15</small></div>
+      </div>
+      <div style="text-align:center"><a class="btn" href="https://chat.whatsapp.com/EpVmDBIi8Sb4WJCzAhZ98o">Gabung Grup WhatsApp Sekarang</a></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Ke mana sedekah Anda disalurkan?</h2>
+      <p class="sub">Sedekah dikumpulkan dan disalurkan sesuai kebutuhan di lapangan.</p>
+      <div class="tags">
+        <span>Pangan</span><span>Al-Qur’an</span><span>Pendidikan Santri</span><span>Air Bersih</span><span>Masjid</span><span>Dakwah</span><span>Kemanusiaan</span>
+      </div>
+      <div class="cards">
+        <div class="card"><h3>Pangan</h3><p>Paket makanan untuk keluarga dhuafa dan lansia.</p></div>
+        <div class="card"><h3>Pendidikan santri</h3><p>Dukungan kebutuhan belajar santri dan anak yatim berprestasi.</p></div>
+        <div class="card"><h3>Al-Qur’an</h3><p>Penyaluran mushaf untuk penghafal, pesantren, dan rumah Qur’an.</p></div>
+        <div class="card"><h3>Kemanusiaan</h3><p>Bantuan cepat saat ada musibah di sekitar kita.</p></div>
+      </div>
+      <p style="margin:16px 0 0;font-size:14px;color:var(--muted)">Laporan penyaluran dibagikan secara berkala di grup WhatsApp dan di situs WIZ Cabang Poso.</p>
+    </div>
+  </section>
+
+  <section style="background:var(--card);border-top:1px solid var(--line)">
+    <div class="wrap faq">
+      <h2>Pertanyaan yang sering ditanyakan</h2>
+      <p class="sub">Jika ada pertanyaan lain, silakan tanya admin di grup.</p>
+      <details><summary>Apakah saya harus bersedekah setiap hari?</summary><p>Tidak. Sedekah Subuh bersifat sukarela. Lakukan sesuai kemampuan dan kesempatan Anda.</p></details>
+      <details><summary>Berapa jumlah minimal sedekah?</summary><p>Tidak ada batas khusus. Mulai dari Rp1.000 pun sudah baik.</p></details>
+      <details><summary>Apakah grupnya ramai?</summary><p>Tidak. Grup dimoderasi admin, berisi pengingat, dzikir, dan laporan.</p></details>
+      <details><summary>Apakah ada laporan penyaluran?</summary><p>Ada. Laporan dibagikan di grup WhatsApp dan di situs WIZ Cabang Poso.</p></details>
+      <details><summary>Bagaimana cara keluar dari grup?</summary><p>Anda bisa keluar kapan saja, cukup seperti keluar dari grup WhatsApp biasa.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="cta">
+        <h2>Mulai sedekah besok pagi</h2>
+        <p class="sub" style="margin-bottom:18px">Satu langkah kecil hari ini, kebiasaan baik untuk seumur hidup.</p>
+        <a class="btn" href="https://chat.whatsapp.com/EpVmDBIi8Sb4WJCzAhZ98o">Gabung Grup WhatsApp Sahabat Sedekah</a>
+        <div style="margin-top:16px"><a class="btn ghost" data-donasi href="https://wizposo.pages.dev/c/sedekah-subuh">Langsung Sedekah Subuh</a></div>
+        <div class="alt">Tidak ingin masuk grup? Anda tetap bisa langsung bersedekah.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <img src="/assets/logo.png" alt="WIZ Cabang Poso">
+    <div><b>WIZ (Wahdah Inspirasi Zakat) Cabang Poso</b></div>
+    <div>Alamat kantor: Jalan Lingkar Moengko Lembomawo, Kel. Moengko Lama, Kec. Poso Kota, Kab. Poso, Sulawesi Tengah</div>
+    <div style="margin:10px 0">
+      <a data-donasi href="https://wizposo.pages.dev/c/sedekah-subuh">Sedekah Subuh</a> · <a href="https://chat.whatsapp.com/EpVmDBIi8Sb4WJCzAhZ98o">Grup WhatsApp</a>
+    </div>
+    <div>© 2026 WIZ Cabang Poso</div>
+  </div>
+</footer>
+
+<script>
+  // Kode afiliator dibaca dari tautan (?ref=KODE) dan dibawa ke tombol sedekah.
+  (function () {
+    var ref = (new URLSearchParams(location.search).get("ref") || "").replace(/[^\w-]/g, "").slice(0, 30);
+    var url = "https://wizposo.pages.dev/c/sedekah-subuh" + (ref ? "?ref=" + encodeURIComponent(ref) : "");
+    document.querySelectorAll("[data-donasi]").forEach(function (a) { a.href = url; });
+  })();
+</script>
+</body>
+</html>
