@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { handle, ogPage } from "../lib/app.js";
+import { handle, ogPage, prosesSaldo, scheduled } from "../lib/app.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const db = new DatabaseSync(process.env.DB_FILE || ":memory:");
@@ -28,6 +28,7 @@ const MEDIA = {
 };
 const env = { MEDIA: process.env.NO_R2 ? undefined : MEDIA, DB, SETUP_CODE: process.env.SETUP_CODE || "", MIDTRANS_SERVER_KEY: process.env.MIDTRANS_SERVER_KEY || "" };
 export const sent = [];
+let fonnteMati = false;
 const gas = new Map(), gasOut = new Map();
 const gasAcc = (k) => { if (!gas.has(k)) gas.set(k, { used: 5e9, limit: 15e9, files: {}, sheets: {}, backups: [] }); return gas.get(k); };
 if (process.env.MOCK) {
@@ -44,11 +45,12 @@ if (process.env.MOCK) {
     if (u.includes("api.fonnte.com/fetch-group")) return new Response(JSON.stringify({ status: true, detail: "update whatsapp group list success" }));
     if (u.includes("api.fonnte.com/get-whatsapp-group")) return new Response(JSON.stringify({ status: true, data: [{ id: "120363000000000001@g.us", name: "Relawan WIZ Poso" }, { id: "120363000000000002@g.us", name: "Donatur Peduli Poso" }] }));
     if (u.includes("api.fonnte.com")) {
+      if (fonnteMati) return new Response(JSON.stringify({ status: false, reason: "disconnected device" }));
       const t = opt.body.get("target"), m = opt.body.get("message"), f = opt.body.get("url");
       // Banyak target "nomor|nama" sekaligus: catat satu per satu, {name} diganti nama (meniru Fonnte)
       if (t.includes(",") || t.includes("|")) {
         if (f && process.env.FONNTE_TEKS) return new Response(JSON.stringify({ status: false, reason: "package not support attachment" }));
-        for (const x of t.split(",")) { const [num, nm = ""] = x.split("|"); const msg = m.replaceAll("{name}", nm); sent.push({ t: num, m: msg, url: f || null, delay: opt.body.get("delay") }); console.log(`[WA → ${num}] ${msg.split("\n")[0]}`); }
+        for (const x of t.split(",")) { const [num, nm = "", ...vars] = x.split("|"); const msg = m.replaceAll("{name}", nm).replace(/\{var(\d+)\}/g, (_, n) => vars[n - 1] ?? ""); sent.push({ t: num, m: msg, url: f || null, delay: opt.body.get("delay") }); console.log(`[WA → ${num}] ${msg.split("\n")[0]}`); }
         return new Response(JSON.stringify({ status: true, detail: "success! message in queue" }));
       }
       // FONNTE_TEKS=1 meniru paket Fonnte yang belum mendukung lampiran
@@ -94,7 +96,11 @@ http.createServer(async (req, res) => {
     res.statusCode = 302; res.setHeader("location", `/__gas/echo?t=${t}`); return res.end();
   }
   // Khusus uji: jalankan SQL langsung (tidak ada di Cloudflare)
-  if (url.pathname === "/__sql" && req.method === "POST") { const chunks = []; for await (const c of req) chunks.push(c); const q = JSON.parse(Buffer.concat(chunks).toString()); db.prepare(q.sql).run(...(q.args || [])); return res.end("ok"); }
+  if (url.pathname === "/__sql" && req.method === "POST") { const chunks = []; for await (const c of req) chunks.push(c); const q = JSON.parse(Buffer.concat(chunks).toString()); db.prepare(q.sql).run(...(q.args || [])); return res.end('"ok"'); }
+  if (url.pathname === "/__get" && req.method === "POST") { const chunks = []; for await (const c of req) chunks.push(c); const q = JSON.parse(Buffer.concat(chunks).toString()); return res.end(JSON.stringify(db.prepare(q.sql).all(...(q.args || [])))); }
+  if (url.pathname === "/__saldo" && req.method === "POST") { const chunks = []; for await (const c of req) chunks.push(c); const kini = JSON.parse(Buffer.concat(chunks).toString()); try { return res.end(JSON.stringify(await prosesSaldo(env, kini))); } catch (e) { res.statusCode = 500; return res.end(JSON.stringify({ error: String(e.message) })); } }
+  if (url.pathname === "/__cron") { await scheduled(env, {}); return res.end("ok"); }
+  if (url.pathname === "/__fonnte") { fonnteMati = url.searchParams.get("mati") === "1"; return res.end("ok"); }
   if (url.pathname === "/__sent") { res.setHeader("content-type", "application/json"); return res.end(JSON.stringify(sent)); }
   if (url.pathname.startsWith("/api/")) {
     const chunks = []; for await (const c of req) chunks.push(c);

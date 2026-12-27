@@ -77,7 +77,7 @@ r = await call("POST", "field/slips", { nama: "Donatur Slip", wa: "081499904444"
 const slip = r.data.no;
 r = await call("GET", "field/me", null, zis);
 ok(r.data.upah.upah === 10000, "upah ZISKO Rp10.000 dari slip");
-const ds = (await call("GET", `admin/donations?q=${encodeURIComponent(slip)}`, null, adm)).data.rows[0];
+const ds = (await call("GET", `admin/donations?q=${encodeURIComponent(slip)}&sumber=zisko`, null, adm)).data.rows[0];
 ok(ds && ds.status === "paid" && ds.slip_no === slip, "donasi slip tercatat lunas");
 r = await call("POST", `admin/donations/${ds.id}/status`, { status: "cancelled" }, adm);
 ok(r.s === 400 && /slip/.test(r.data.error), "donasi slip diarahkan ke pembatalan slip");
