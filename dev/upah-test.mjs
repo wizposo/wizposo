@@ -82,7 +82,7 @@ r = await call("GET", "fr/me", null, fr);
 ok(r.data.saldo.diperoleh === 13000, "donasi baru pakai 8% (Rp8.000), donasi lama tetap 5% (total diperoleh Rp13.000)");
 r = await call("POST", "admin/donations", { campaign: "zakat-maal", nominal: 100000, nama: "Donatur Zakat", wa: "081400000890", metode: "tunai", fundraiser_id: frId }, adm);
 r = await call("GET", "fr/me", null, fr);
-ok(r.data.saldo.diperoleh === 13000, "donasi zakat lewat afiliator tidak menambah komisi");
+ok(r.data.saldo.diperoleh === 21000, "donasi zakat lewat afiliator menambah komisi 8% (total diperoleh Rp21.000)");
 
 // ---------- ZISKO: setoran dan upah ----------
 r = await call("POST", "admin/admins", { nama: "Ahmad Zisko", role: "zisko", wa: "085200000021", password: "123456", wilayah: "Poso Kota" }, adm);
@@ -97,43 +97,43 @@ r = await call("POST", "field/slips", { nama: "Donatur Slip", wa: "081499900001"
 ok(r.s === 201, "slip pertama Rp200.000 dicatat");
 const slipA = r.data.no;
 r = await call("GET", "field/me", null, zis);
-ok(r.data.upah.setoran === 200000 && r.data.upah.upah === 10000, "setelah slip: setoran Rp200.000, upah 10% dari infak Rp100.000 = Rp10.000");
+ok(r.data.upah.setoran === 200000 && r.data.upah.upah === 20000, "setelah slip: setoran Rp200.000 (zakat + infak), upah 10% = Rp20.000");
 
 r = await call("PUT", "admin/settings", { upah_zisko_persen: 20 }, adm);
 r = await call("POST", "field/slips", { nama: "Donatur Slip Dua", wa: "081499900002", cara: "tunai", sumber: "langsung", rincian: [{ k: "pundi", nominal: 50000 }] }, zis);
 ok(r.s === 201, "slip kedua Rp50.000 dicatat setelah persen naik ke 20%");
 r = await call("GET", "field/me", null, zis);
-ok(r.data.upah.setoran === 250000 && r.data.upah.upah === 20000, "slip lama tetap 10% (Rp10.000), slip baru 20% (Rp10.000): total upah Rp20.000");
+ok(r.data.upah.setoran === 250000 && r.data.upah.upah === 30000, "slip lama tetap 10% (Rp20.000), slip baru 20% (Rp10.000): total upah Rp30.000");
 await call("PUT", "admin/settings", { upah_zisko_persen: 10 }, adm);
 
 r = await call("PUT", `admin/admins/${zisRow.id}`, { nama: "Ahmad Zisko", role: "zisko", wa: "085200000021", upah_persen: 15, aktif: true }, adm);
 ok(r.s === 200, "admin mengatur persen khusus 15% untuk ZISKO ini");
 r = await call("POST", "field/slips", { nama: "Donatur Slip Tiga", wa: "081499900003", cara: "tunai", sumber: "langsung", rincian: [{ k: "pundi", nominal: 100000 }] }, zis);
 r = await call("GET", "field/me", null, zis);
-ok(r.data.upah.persen === 15 && r.data.upah.upah === 35000, "slip berikutnya memakai 15% khusus");
+ok(r.data.upah.persen === 15 && r.data.upah.upah === 45000, "slip berikutnya memakai 15% khusus");
 r = await call("POST", "field/slips", { nama: "Donatur Slip Empat", wa: "081499900004", cara: "tunai", sumber: "langsung", rincian: [{ k: "zakat", nominal: 100000 }] }, zis);
 r = await call("GET", "field/me", null, zis);
-ok(r.data.upah.setoran === 450000 && r.data.upah.upah === 35000, "slip dana zakat saja tidak menambah upah");
+ok(r.data.upah.setoran === 450000 && r.data.upah.upah === 60000, "slip dana zakat menambah upah 15% (Rp15.000)");
 
 r = await call("POST", `field/slips/${slipA}/batal`, { alasan: "salah input" }, adm);
 ok(r.s === 200, "admin membatalkan slip pertama");
 r = await call("GET", "field/me", null, zis);
-ok(r.data.upah.setoran === 250000 && r.data.upah.upah === 10000 + 15000, "slip batal tidak ikut dihitung: setoran Rp250.000, upah Rp25.000");
+ok(r.data.upah.setoran === 250000 && r.data.upah.upah === 40000, "slip batal tidak ikut dihitung: setoran Rp250.000, upah Rp40.000");
 
 // ---------- Ringkasan admin ----------
 r = await call("GET", "admin/upah", null, adm);
 const pet = r.data.petugas.find((p) => p.id === zisRow.id), af = r.data.afiliator.find((f) => f.kode === kode);
-ok(pet && pet.setoran === 250000 && pet.upah === 25000, "ringkasan admin: ZISKO setoran Rp250.000, upah Rp25.000");
-ok(af && af.diperoleh === 13000 && af.dibayar === 3000 && af.diajukan === 0 && af.tersedia === 10000, "ringkasan admin: saldo afiliator konsisten (Rp13.000 − Rp3.000)");
+ok(pet && pet.setoran === 250000 && pet.upah === 40000, "ringkasan admin: ZISKO setoran Rp250.000, upah Rp40.000");
+ok(af && af.diperoleh === 21000 && af.dibayar === 3000 && af.diajukan === 0 && af.tersedia === 18000, "ringkasan admin: saldo afiliator konsisten (Rp21.000 − Rp3.000)");
 // ---------- Penarikan upah ZISKO ----------
 r = await call("POST", "field/tarik", { nominal: 500, rekening: "BSI 1234567890 a.n. Ahmad" }, zis);
 ok(r.s === 400 && /minimal/.test(r.data.error), "penarikan upah di bawah minimal ditolak");
-r = await call("POST", "field/tarik", { nominal: 30000, rekening: "BSI 1234567890 a.n. Ahmad" }, zis);
+r = await call("POST", "field/tarik", { nominal: 50000, rekening: "BSI 1234567890 a.n. Ahmad" }, zis);
 ok(r.s === 400 && /tersedia/.test(r.data.error), "penarikan upah melebihi saldo ditolak");
 r = await call("POST", "field/tarik", { nominal: 10000, rekening: "" }, zis);
 ok(r.s === 400, "penarikan upah tanpa rekening ditolak");
 r = await call("POST", "field/tarik", { nominal: 10000, rekening: "BSI 1234567890 a.n. Ahmad" }, zis);
-ok(r.s === 201 && r.data.saldo.tersedia === 15000, "petugas mengajukan tarik Rp10.000, saldo tersedia Rp15.000");
+ok(r.s === 201 && r.data.saldo.tersedia === 30000, "petugas mengajukan tarik Rp10.000, saldo tersedia Rp30.000");
 const tarikZ1 = r.data.id;
 r = await call("POST", "field/tarik", { nominal: 5000, rekening: "DANA 0852 a.n. Ahmad" }, zis);
 const tarikZ2 = r.data.id;
@@ -144,13 +144,13 @@ ok(r.s === 200, "admin menyetujui penarikan petugas");
 r = await call("POST", `admin/penarikan/petugas/${tarikZ2}/tolak`, { alasan: "nomor DANA tidak valid" }, adm);
 ok(r.s === 200, "admin menolak penarikan petugas");
 r = await call("GET", "field/me", null, zis);
-ok(r.data.upah.dibayar === 10000 && r.data.upah.tersedia === 15000, "saldo petugas: dibayar Rp10.000, tersedia Rp15.000 (penarikan ditolak kembali)");
+ok(r.data.upah.dibayar === 10000 && r.data.upah.tersedia === 30000, "saldo petugas: dibayar Rp10.000, tersedia Rp30.000 (penarikan ditolak kembali)");
 ok(r.data.tarik.find((t) => t.id === tarikZ1)?.status === "disetujui" && r.data.tarik.find((t) => t.id === tarikZ2)?.status === "ditolak", "riwayat tarik petugas terbarui");
 r = await call("POST", `admin/penarikan/petugas/${tarikZ1}/setuju`, {}, adm);
 ok(r.s === 400, "penarikan petugas yang sudah diproses tidak bisa diulang");
 r = await call("GET", "admin/upah", null, adm);
 const pz = r.data.petugas.find((p) => p.id === zisRow.id);
-ok(pz && pz.dibayar === 10000 && pz.tersedia === 15000, "ringkasan admin mencatat saldo petugas");
+ok(pz && pz.dibayar === 10000 && pz.tersedia === 30000, "ringkasan admin mencatat saldo petugas");
 r = await call("GET", "admin/penarikan", null, zis);
 ok(r.s === 403, "ZISKO tidak bisa melihat daftar penarikan admin");
 r = await call("GET", "admin/upah", null, (await call("POST", "admin/login", { email: "bendahara@wiz.id", password: "rahasia123" })).sc);

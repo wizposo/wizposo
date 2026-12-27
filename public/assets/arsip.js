@@ -112,7 +112,7 @@ window.copy = function (t, l) {
   // Pulihkan: unduh cadangan (gzip) dari Drive, buka di browser, kirim per 300 baris
   function pulihkan(b, byId) {
     modal("Pulihkan data dari cadangan", `<p>Cadangan <b>${esc(b.nama)}</b> dari <b>${esc(byId[b.drive_id]?.email || "")}</b>.</p>
-      <div class="alert ok">${ic("check")}<span>Hanya data yang <b>tidak ada</b> di aplikasi yang ditambahkan (program, donatur, donasi, slip, pundi, kotak, amplop, berita, relawan). Data yang sudah ada tidak diubah dan tidak dihapus. Relawan yang dipulihkan perlu diatur ulang PIN-nya.</span></div>
+      <div class="alert ok">${ic("check")}<span>Hanya data yang <b>tidak ada</b> di aplikasi yang ditambahkan (program, donatur, donasi, slip, pundi, kotak, amplop, berita, relawan, saldo sedekah). Data yang sudah ada tidak diubah dan tidak dihapus. Relawan yang dipulihkan perlu diatur ulang PIN-nya.</span></div>
       <div id="rs_log" class="hint"></div>`, `<button class="btn ghost sm" onclick="closeModal()">Batal</button><button class="btn primary sm" id="rs_go">Mulai pulihkan</button>`);
     $("#rs_go").onclick = (e) => busy(e.currentTarget, async () => {
       const log = (t) => ($("#rs_log").innerHTML += esc(t) + "<br>");
@@ -122,7 +122,7 @@ window.copy = function (t, l) {
       const teks = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text();
       const data = JSON.parse(teks).data || {};
       let total = 0;
-      for (const t of ["campaigns", "campaign_updates", "articles", "donors", "fundraisers", "pundi", "kotak", "amplop", "slips", "donations"]) {
+      for (const t of ["campaigns", "campaign_updates", "articles", "donors", "fundraisers", "pundi", "kotak", "amplop", "slips", "donations", "saldo_akun", "saldo_topup", "saldo_mutasi", "saldo_jadwal", "saldo_eksekusi"]) {
         const rows = data[t] || []; let add = 0;
         for (let i = 0; i < rows.length; i += 300) add += (await api("admin/restore", { method: "POST", body: { table: t, rows: rows.slice(i, i + 300) } })).ditambah;
         if (rows.length) log(`${t}: ${rows.length} baris diperiksa, ${add} ditambahkan`);

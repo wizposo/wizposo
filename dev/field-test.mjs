@@ -59,7 +59,7 @@ r = await call("POST", "field/slips", { no: "115705", sumber: "kotak", sumber_ko
 ok(r.s === 201 && r.data.no === "115705" && r.data.rincian.length === 2, "nomor slip kertas (115705) dipakai, 2 jenis dana dalam satu slip");
 r = await call("POST", "field/slips", { no: "115705", nama: "X", rincian: [{ k: "infaq", nominal: 1000 }] }, zis); ok(r.s === 400 && /sudah dipakai/.test(r.data.error), "nomor slip ganda ditolak");
 r = await call("GET", "field/slip-berikut", null, zis); ok(r.data.no === "115706", "nomor otomatis berikutnya melanjutkan slip kertas: " + r.data.no);
-r = await call("GET", "admin/donations?q=115705", null, adm); ok(r.data.rows.length === 2 && r.data.rows.every((d) => d.status === "paid" && d.slip_no === "115705" && d.serah === "petugas"), "slip → 2 donasi lunas (zakat & infak terpisah), uang tercatat di petugas");
+r = await call("GET", "admin/donations?q=115705&sumber=zisko", null, adm); ok(r.data.rows.length === 2 && r.data.rows.every((d) => d.status === "paid" && d.slip_no === "115705" && d.serah === "petugas"), "slip → 2 donasi lunas (zakat & infak terpisah), uang tercatat di petugas");
 r = await call("GET", "field/titik", null, zis);
 ok(r.data.items.find((i) => i.kode === pundi.kode).status === "dijemput" && r.data.items.find((i) => i.kode === pundi.kode).terakhir_nominal === 31000, "peta: pundi berubah hijau (sudah dijemput) Rp31.000");
 ok(r.data.kas_saya.total === 231000 && r.data.kas_saya.slip === 2, "uang di tangan ZISKO: Rp231.000 (2 slip)");
