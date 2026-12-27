@@ -397,3 +397,25 @@ header.top .more svg{width:22px;height:22px;fill:currentColor}
 .sd-prog .cc p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .sd-pl{margin-top:auto;color:var(--green-t);font-weight:700;font-size:13px}
 #sd_mulai{scroll-margin-top:72px}
+
+/* Kalkulator zakat */
+.zk-tab{display:flex;gap:8px;overflow-x:auto;margin:14px -16px 12px;padding:2px 16px 6px;scrollbar-width:none;position:relative}
+.zk-tab::-webkit-scrollbar{display:none}
+.zk-tab button{flex:0 0 86px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:14px;font-size:12px;font-weight:600;line-height:1.25;color:var(--muted);background:var(--card);border:1.5px solid var(--line)}
+.zk-tab button.on{background:var(--green);border-color:var(--green);color:#fff}
+.zk-n{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.zk-n button{text-align:left;padding:12px;border-radius:14px;background:var(--card);border:1.5px solid var(--line)}
+.zk-n button.on{border-color:var(--green-t);background:var(--green-50)}
+.zk-n small{display:block;color:var(--muted);font-size:12px}
+.zk-n b{font-variant-numeric:tabular-nums;font-size:15.5px}
+.zk-h{margin:8px 0 12px;font-size:12.5px;color:var(--muted)}
+.zk-h summary{cursor:pointer;padding:4px 0}
+.zk-h .card{color:var(--ink);margin-top:6px}
+.zk-b{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);margin-top:8px;font-size:14px}
+.zk-b+.zk-b{margin-top:0}
+.zk-b small{display:block;font-weight:400;opacity:.88;font-size:12.5px;line-height:1.45}
+.zk-b>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.zk-guna{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.zk-guna div{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:14px 8px;text-align:center;font-size:12.5px;color:var(--muted);line-height:1.4}
+.zk-guna b{display:block;color:var(--ink);font-size:13.5px;margin-top:6px}
+.zk-guna .ic{color:var(--green-t)}

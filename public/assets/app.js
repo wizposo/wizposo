@@ -196,7 +196,7 @@ async function router() {
   clearInterval(liveTimer); clearInterval(payTimer); $(".cta")?.remove(); $(".popmenu")?.remove(); $("#nav").hidden = false;
   // Alamat rapi /c/slug dan /berita/slug (tautan bagikan) dibaca sebagai rute aplikasi
   const pm = /^\/(c|program|berita)\/([\w-]+)\/?$/.exec(location.pathname);
-  let h = location.hash || (pm ? (pm[1] === "berita" ? "#/berita/" : "#/c/") + pm[2] : /^\/saldo\/?$/.test(location.pathname) ? "#/saldo" : "#/");
+  let h = location.hash || (pm ? (pm[1] === "berita" ? "#/berita/" : "#/c/") + pm[2] : /^\/(saldo|zakat)\/?$/.test(location.pathname) ? "#/" + location.pathname.replace(/\//g, "") : "#/");
   rapikanAlamat(h);
   const legacy = h.match(/^#(kotak|pundi)-(.+)$/i); if (legacy) { location.replace(`#/${legacy[1].toLowerCase()}/${legacy[2]}`); return; }
   for (const [re, fn] of ROUTES) {
@@ -209,7 +209,7 @@ async function router() {
 // dari address bar tetap memunculkan gambar sampul saat dibagikan di WhatsApp/Facebook.
 function rapikanAlamat(h) {
   const m = /^#\/(c|berita)\/([\w-]+)$/.exec(h);
-  const target = m ? `/${m[1]}/${m[2]}${location.search}` : h === "#/saldo" ? `/saldo${location.search}` : location.pathname !== "/" ? `/${location.search}${h}` : null;
+  const target = m ? `/${m[1]}/${m[2]}${location.search}` : /^#\/(saldo|zakat)$/.test(h) ? `${h.slice(1)}${location.search}` : location.pathname !== "/" ? `/${location.search}${h}` : null;
   if (target && target !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", target);
 }
 let RUTE_T = null;
@@ -340,55 +340,95 @@ route(/^#\/c\/([\w-]+)$/, async (slug) => {
 });
 
 /* ---------- Zakat ---------- */
-let zakatTab = "penghasilan";
-route(/^#\/zakat$/, async () => {
-  header("Kalkulator zakat"); nav("");
-  const draw = () => {
-    view(`<div class="tabs" role="tablist">${[["penghasilan", "Penghasilan"], ["maal", "Harta (maal)"], ["fitrah", "Fitrah"]].map(([k, l]) => `<button role="tab" aria-selected="${zakatTab === k}" class="${zakatTab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div>
-      <div class="card" id="zform"></div><div id="zres"></div>
-      <div class="info">${ic("info", 20)}<span>Masih ragu? <a href="${waLink(CFG.wa_admin, "Assalamu'alaikum, saya ingin konsultasi zakat.")}" target="_blank" rel="noopener"><b>Konsultasi zakat gratis via WhatsApp</b></a>.</span></div>`);
-    $$("[data-t]").forEach((b) => (b.onclick = () => { zakatTab = b.dataset.t; draw(); }));
-    ZAKAT[zakatTab]();
-  };
-  draw();
-});
-const goldInput = () => `<label class="f" for="z_emas">Harga emas per gram <small>(perbarui sesuai harga hari ini)</small></label><div class="inp"><span>Rp</span><input inputmode="numeric" id="z_emas" value="${(CFG.harga_emas || 0).toLocaleString("id-ID")}"></div>`;
-const money = (id, label, hint = "") => `<label class="f" for="${id}">${label}</label><div class="inp"><span>Rp</span><input inputmode="numeric" id="${id}" placeholder="0"></div>${hint ? `<div class="hint">${hint}</div>` : ""}`;
-const ZAKAT = {
-  penghasilan() {
-    $("#zform").innerHTML = money("z_gaji", "Penghasilan per bulan", "Gaji, honor, atau hasil usaha bersih per bulan") + money("z_lain", "Penghasilan lain per bulan <small>(opsional)</small>") + goldInput();
-    bindZ(() => { const total = num($("#z_gaji").value) + num($("#z_lain").value), nisab = CFG.nisab_gram * num($("#z_emas").value) / 12;
-      return { total, nisab, zakat: total * 0.025, ket: `Nisab bulanan = ${CFG.nisab_gram} gram emas ÷ 12`, label: "Zakat penghasilan per bulan", jenisZ: "Zakat Penghasilan", slug: "zakat-maal" }; });
-  },
-  maal() {
-    $("#zform").innerHTML = money("z_tab", "Tabungan, deposito & uang tunai") +
-      `<label class="f" for="z_gram">Emas simpanan <small>(gram)</small></label><div class="inp"><input inputmode="decimal" id="z_gram" placeholder="0"><span>gram</span></div>` +
-      money("z_inv", "Investasi, saham & piutang lancar") + money("z_dag", "Aset dagang <small>(stok barang)</small>") + money("z_utang", "Utang jatuh tempo", "Dikurangkan dari total harta") + goldInput() +
-      `<div class="hint">Zakat maal wajib bila harta mencapai nisab dan telah dimiliki selama 1 tahun hijriah (haul).</div>`;
-    bindZ(() => { const emas = num($("#z_emas").value), gram = parseFloat(String($("#z_gram").value).replace(",", ".")) || 0;
-      const total = Math.max(0, num($("#z_tab").value) + gram * emas + num($("#z_inv").value) + num($("#z_dag").value) - num($("#z_utang").value));
-      return { total, nisab: CFG.nisab_gram * emas, zakat: total * 0.025, ket: `Nisab = ${CFG.nisab_gram} gram emas`, label: "Zakat maal yang perlu ditunaikan", jenisZ: "Zakat Maal", slug: "zakat-maal" }; });
-  },
-  fitrah() {
-    const kg = String(CFG.beras_per_jiwa).replace(".", ",");
-    $("#zform").innerHTML = `<label class="f" for="z_jiwa">Jumlah jiwa dalam keluarga</label><div class="inp"><input inputmode="numeric" id="z_jiwa" value="1"><span>orang</span></div>
-      <label class="f" for="z_beras">Harga beras per kg</label><div class="inp"><span>Rp</span><input inputmode="numeric" id="z_beras" value="${(CFG.harga_beras || 0).toLocaleString("id-ID")}"></div>
-      <div class="hint">Zakat fitrah ditunaikan berupa makanan pokok ${kg} kg beras per jiwa. Dana yang Anda titipkan dibelikan beras oleh amil dan disalurkan sebelum shalat Idul Fitri.</div>`;
-    const calc = () => { const j = num($("#z_jiwa").value), h = num($("#z_beras").value), z = Math.round(j * CFG.beras_per_jiwa * h);
-      $("#zres").innerHTML = j ? `<div class="result ok"><div class="sm">Zakat fitrah untuk ${j} jiwa (${String(j * CFG.beras_per_jiwa).replace(".", ",")} kg beras)</div><div class="big">${rp(z)}</div>
-        <button class="btn primary block" style="margin-top:10px" onclick="openDonate('zakat-fitrah',${z})">Titipkan zakat fitrah</button></div>` : ""; };
-    fmtInput($("#z_beras")); ["#z_jiwa", "#z_beras"].forEach((s) => $(s).addEventListener("input", calc)); calc();
-  },
-};
-function bindZ(fn) { $$("#zform input").forEach((el) => { if (el.id !== "z_gram") fmtInput(el); el.addEventListener("input", () => showZ(fn())); }); showZ(fn()); }
-function showZ(r) {
-  const el = $("#zres"); if (!r.total) { el.innerHTML = ""; return; }
-  el.innerHTML = r.total >= r.nisab
-    ? `<div class="result ok"><div class="sm">${r.label}</div><div class="big">${rp(r.zakat)}</div><div class="sm">2,5% × ${rp(r.total)} · ${r.ket} (${rp(r.nisab)})</div>
-       <button class="btn primary block" style="margin-top:12px" onclick="openDonate('${r.slug}',${Math.round(r.zakat)})">Tunaikan zakat sekarang</button></div>`
-    : `<div class="result no"><b>Belum mencapai nisab</b><div class="sm" style="color:var(--muted);margin-top:4px">Harta Anda ${rp(r.total)}, nisab ${rp(r.nisab)}. Anda belum wajib zakat, namun tetap bisa meraih pahala lewat infak atau Pundi Sedekah.</div>
-       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button class="btn green" onclick="openDonate('infak-terbaik')">Berinfak</button><a class="btn ghost" href="#/pundi">Pundi Sedekah</a></div></div>`;
+// Isian disimpan selama halaman terbuka, jadi beberapa jenis harta bisa digabung lalu dibayar sekali
+const ZK = { tab: "penghasilan", nisab: "emas", haul: true, periode: "bulan", tani: "gabah", air: 5, v: {} };
+const ZK_TAB = [["penghasilan", "Penghasilan", "wallet"], ["emas", "Emas & perak", "coins"], ["dagang", "Perdagangan", "store"], ["tabungan", "Tabungan & saham", "bank"], ["tani", "Pertanian", "bowl"], ["fitrah", "Fitrah", "moon"]];
+const ZK_PERAK = 595, ZK_TANI = { gabah: [653, "gabah kering"], beras: [520, "beras"] };
+const zkN = (k) => ZK.v[k] || 0;
+const zkHarga = (k) => ZK.v["h_" + k] ?? (CFG["harga_" + k] || 0);
+const zkKg = (n) => n.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+// Perhitungan (tanpa tampilan). Kadar 2,5%; pertanian 5% / 7,5% / 10%.
+function zkHitung() {
+  const tahun = ZK.nisab === "emas" ? CFG.nisab_gram * zkHarga("emas") : ZK_PERAK * zkHarga("perak");
+  const maal = Math.max(0, zkN("emas_g") * zkHarga("emas") + zkN("perak_g") * zkHarga("perak") + zkN("stok") + zkN("piutang") + zkN("kas") + zkN("saham") - zkN("utang_d") - zkN("utang_t"));
+  const hasil = Math.max(0, zkN("gaji") + zkN("lain")), nHasil = CFG.nisab_hasil * (ZK.periode === "bulan" ? 1 : 12);
+  const [nKg, nama] = ZK_TANI[ZK.tani], kg = zkN("panen"), wajibT = kg >= nKg;
+  return { tahun, bagian: [
+    { k: "Penghasilan", isi: hasil > 0, dasar: hasil, nisab: nHasil, wajib: nHasil > 0 && hasil >= nHasil, zakat: Math.ceil(hasil * 0.025), ket: `2,5% × ${rp(hasil)} per ${ZK.periode}` },
+    { k: "Harta (maal)", isi: maal > 0, dasar: maal, nisab: tahun, haul: ZK.haul, wajib: ZK.haul && tahun > 0 && maal >= tahun, zakat: Math.ceil(maal * 0.025), ket: `2,5% × ${rp(maal)}` },
+    { k: "Pertanian", isi: kg > 0, tani: true, wajib: wajibT, zakat: Math.ceil(kg * ZK.air / 100 * zkN("h_panen")), ket: `${String(ZK.air).replace(".", ",")}% × ${zkKg(kg)} kg = ${zkKg(kg * ZK.air / 100)} kg ${nama}`, kurang: `Nisab ${nKg} kg ${nama}, hasil panen Anda ${zkKg(kg)} kg.`, harga: zkN("h_panen") > 0 },
+  ] };
 }
+route(/^#\/zakat$/, async () => {
+  header("Kalkulator Zakat", "#/"); nav("");
+  ZK.v = {};
+  view(`<section class="hero" style="padding:18px"><small>Kalkulator Zakat WIZ ${esc(CFG.cabang)}</small><h1 style="font-size:22px">Sudah cek kewajiban zakat Anda?</h1><p style="margin:0">Isi angkanya, hasilnya langsung terlihat. Data yang Anda ketik tidak dikirim ke mana pun.</p></section>
+    <div class="zk-tab" role="tablist" aria-label="Jenis zakat">${ZK_TAB.map(([k, l, i]) => `<button role="tab" data-t="${k}"><span>${ic(i, 22)}</span>${l}</button>`).join("")}</div>
+    <div id="zk_nisab"></div><div class="card" id="zform"></div><div id="zres" aria-live="polite"></div>
+    <div class="info">${ic("info", 20)}<span>Kondisi harta Anda khusus? <a href="${waLink(waAdmin(), "Assalamu'alaikum, saya ingin konsultasi zakat.")}" target="_blank" rel="noopener"><b>Konsultasi zakat gratis via WhatsApp</b></a>.</span></div>
+    <div class="sec"><h2>Zakat Anda menjadi harapan bagi</h2></div><div class="zk-guna">${[["store", "Usaha kecil", "agar tumbuh dan mandiri"], ["mosque", "Guru ngaji", "agar terus mengajar"], ["hands", "Dhuafa", "agar bangkit kembali"]].map(([i, a, b]) => `<div>${ic(i, 28)}<b>${a}</b><span>${b}</span></div>`).join("")}</div>`);
+  $$("[data-t]").forEach((b) => (b.onclick = () => { ZK.tab = b.dataset.t; zkGambar(); }));
+  zkGambar();
+});
+const zkUang = (k, l, h = "") => `<label class="f" for="z_${k}">${l}</label><div class="inp"><span>Rp</span><input inputmode="numeric" id="z_${k}" data-k="${k}" placeholder="0" value="${zkN(k) ? zkN(k).toLocaleString("id-ID") : ""}"></div>${h ? `<div class="hint">${h}</div>` : ""}`;
+const zkBerat = (k, l, sat, h = "") => `<label class="f" for="z_${k}">${l}</label><div class="inp"><input inputmode="decimal" id="z_${k}" data-k="${k}" data-des="1" placeholder="0" value="${zkN(k) ? String(zkN(k)).replace(".", ",") : ""}"><span>${sat}</span></div>${h ? `<div class="hint">${h}</div>` : ""}`;
+const zkPilih = (nama, nilai, ops) => `<div class="seg" data-pil="${nama}">${ops.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(nilai)}" class="${String(v) === String(nilai) ? "on" : ""}">${l}</button>`).join("")}</div>`;
+function zkGambar() {
+  $$(".zk-tab button").forEach((b) => { const on = b.dataset.t === ZK.tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); if (on) b.parentNode.scrollTo({ left: b.offsetLeft - b.parentNode.clientWidth / 2 + b.clientWidth / 2 }); });
+  const t = ZK.tab, harta = ["emas", "dagang", "tabungan"].includes(t);
+  const haul = `<label class="sd-cek"><input type="checkbox" id="z_haul" ${ZK.haul ? "checked" : ""}> <span>Harta ini sudah saya miliki <b>1 tahun hijriah</b> (haul)</span></label>`;
+  $("#zk_nisab").innerHTML = ["penghasilan", "tani", "fitrah"].includes(t) ? "" : `<div class="zk-n" role="group" aria-label="Acuan nisab">${[["emas", CFG.nisab_gram], ["perak", ZK_PERAK]].map(([k, g]) => `<button type="button" data-n="${k}" aria-pressed="${ZK.nisab === k}" class="${ZK.nisab === k ? "on" : ""}"><small>Nisab ${k} (${g} gram)</small><b>${rp(g * zkHarga(k))}</b></button>`).join("")}</div>
+    <details class="zk-h"><summary>Harga acuan: emas ${rp(zkHarga("emas"))}/g, perak ${rp(zkHarga("perak"))}/g${CFG.harga_tgl ? ` · ${tgl(CFG.harga_tgl + " 00:00:00")}` : ""}</summary><div class="card">${["emas", "perak"].map((k) => `<label class="f" for="z_h_${k}">Harga ${k} per gram hari ini</label><div class="inp"><span>Rp</span><input inputmode="numeric" id="z_h_${k}" data-k="h_${k}" value="${zkHarga(k).toLocaleString("id-ID")}"></div>`).join("")}</div></details>`;
+  $("#zform").innerHTML = {
+    penghasilan: () => `<label class="f" style="margin-top:0">Dihitung per</label>${zkPilih("periode", ZK.periode, [["bulan", "Bulan"], ["tahun", "Tahun"]])}` + zkUang("gaji", `Gaji atau pendapatan per ${ZK.periode}`) + zkUang("lain", "Bonus, THR, atau penghasilan lain <small>(opsional)</small>") + `<div class="hint">Nisab ${rp(CFG.nisab_hasil * (ZK.periode === "bulan" ? 1 : 12))} per ${ZK.periode}, mengikuti ketetapan BAZNAS. Dihitung dari penghasilan sebelum dipotong kebutuhan.</div>`,
+    emas: () => zkBerat("emas_g", "Emas simpanan", "gram") + zkBerat("perak_g", "Perak simpanan", "gram", "Untuk perhiasan yang dipakai sehari-hari, ulama berbeda pendapat. Silakan konsultasikan dengan kami.") + haul,
+    dagang: () => zkUang("stok", "Modal berputar dan stok barang", "Stok dihitung dengan harga jual saat ini.") + zkUang("piutang", "Piutang yang bisa ditagih") + zkUang("utang_d", "Utang usaha jatuh tempo", "Dikurangkan dari harta.") + haul,
+    tabungan: () => zkUang("kas", "Tabungan, deposito, dan uang tunai") + zkUang("saham", "Nilai saham, reksa dana, atau investasi lain") + zkUang("utang_t", "Utang pribadi jatuh tempo", "Dikurangkan dari harta.") + haul,
+    tani: () => `<label class="f" style="margin-top:0">Hasil panen berupa</label>${zkPilih("tani", ZK.tani, [["gabah", "Gabah"], ["beras", "Beras"]])}<label class="f">Pengairan</label>${zkPilih("air", ZK.air, [[5, "Irigasi berbiaya (5%)"], [10, "Tadah hujan (10%)"], [7.5, "Campuran (7,5%)"]])}` + zkBerat("panen", "Jumlah panen", "kg") + zkUang("h_panen", "Harga jual per kg", `Nisab ${ZK_TANI[ZK.tani][0]} kg ${ZK_TANI[ZK.tani][1]}. Dikeluarkan setiap panen, tanpa menunggu setahun. Untuk hasil kebun selain padi, pakai Perdagangan.`),
+    fitrah: () => `<label class="f" for="z_jiwa" style="margin-top:0">Jumlah jiwa dalam keluarga</label><div class="inp"><input inputmode="numeric" id="z_jiwa" data-k="jiwa" value="${zkN("jiwa") || ""}" placeholder="0"><span>orang</span></div><label class="f" for="z_h_beras">Harga beras per kg</label><div class="inp"><span>Rp</span><input inputmode="numeric" id="z_h_beras" data-k="h_beras" value="${zkHarga("beras").toLocaleString("id-ID")}"></div>
+      <div class="hint">${String(CFG.beras_per_jiwa).replace(".", ",")} kg beras per jiwa. Dana dibelikan beras oleh amil dan disalurkan sebelum shalat Idul Fitri.</div>`,
+  }[t]() + (harta ? `<div class="hint" style="margin-top:12px">Emas, perak, dagangan, dan tabungan <b>digabung</b> untuk mencapai nisab. Isi semua yang Anda punya.</div>` : "");
+  $$("[data-n]").forEach((b) => (b.onclick = () => { ZK.nisab = b.dataset.n; zkGambar(); }));
+  $$("[data-pil]").forEach((g) => g.querySelectorAll("button").forEach((b) => (b.onclick = () => { ZK[g.dataset.pil] = g.dataset.pil === "air" ? Number(b.dataset.v) : b.dataset.v; zkGambar(); })));
+  $("#z_haul")?.addEventListener("change", (e) => { ZK.haul = e.target.checked; zkHasil(); });
+  $$("[data-k]").forEach((el) => { if (!el.dataset.des) fmtInput(el);
+    el.addEventListener("input", () => { ZK.v[el.dataset.k] = el.dataset.des ? Math.max(0, parseFloat(el.value.replace(/\./g, "").replace(",", ".")) || 0) : num(el.value);
+      if (/^h_(emas|perak)$/.test(el.dataset.k)) $$("[data-n]").forEach((b) => (b.querySelector("b").textContent = rp((b.dataset.n === "emas" ? CFG.nisab_gram : ZK_PERAK) * zkHarga(b.dataset.n)))); zkHasil(); }); });
+  zkHasil();
+}
+// Zakat hanya boleh masuk ke program zakat, tidak pernah dialihkan diam-diam ke infak
+function zkBayar(slug, jumlah) {
+  const c = CAMPS.find((x) => x.slug === slug && x.jenis_dana === "zakat") || CAMPS.find((x) => x.jenis_dana === "zakat" && !/fitrah/.test(x.slug));
+  if (!c) return toast("Program zakat belum tersedia. Hubungi admin WIZ."); openDonate(c.slug, jumlah);
+}
+function zkHasil() {
+  const el = $("#zres");
+  if (ZK.tab === "fitrah") {
+    const j = zkN("jiwa"), z = Math.ceil(j * CFG.beras_per_jiwa * zkHarga("beras"));
+    el.innerHTML = z ? `<div class="result ok"><div class="sm">Zakat fitrah ${j} jiwa (${zkKg(j * CFG.beras_per_jiwa)} kg beras)</div><div class="big">${rp(z)}</div><button class="btn primary block" style="margin-top:12px" id="zk_bayar">Titipkan zakat fitrah</button></div>` : "";
+    $("#zk_bayar")?.addEventListener("click", () => zkBayar("zakat-fitrah", z)); return;
+  }
+  const isi = zkHitung().bagian.filter((b) => b.isi), wajib = isi.filter((b) => b.wajib), total = wajib.reduce((s, b) => s + b.zakat, 0);
+  if (!isi.length) { el.innerHTML = ""; return; }
+  const baris = (b) => `<div class="zk-b"><span><b>${b.k}</b><small>${b.wajib ? b.ket : b.tani ? b.kurang : b.haul === false && b.dasar >= b.nisab ? "Sudah mencapai nisab, belum genap setahun. Boleh ditunaikan lebih awal." : `Belum mencapai nisab ${rp(b.nisab)}. ${b.k === "Penghasilan" ? "Penghasilan" : "Harta"} Anda ${rp(b.dasar)}.`}${b.wajib && b.tani && !b.harga ? " Isi harga jual untuk melihat nilainya." : ""}</small></span><b>${b.wajib ? rp(b.zakat) : "Belum wajib"}</b></div>`;
+  el.innerHTML = wajib.length ? `<div class="result ok"><div class="sm">Zakat yang perlu Anda tunaikan</div><div class="big">${rp(total)}</div>${isi.map(baris).join("")}${total ? `<button class="btn primary block" style="margin-top:14px" id="zk_bayar">Tunaikan zakat sekarang</button>` : ""}</div>`
+    : `<div class="result no"><b>Anda belum wajib zakat</b>${isi.map(baris).join("")}<p class="sm" style="margin:10px 0 0">Anda tetap bisa berbagi lewat infak atau sedekah subuh.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button class="btn green" onclick="openDonate('infak-terbaik')">Berinfak</button><a class="btn ghost" href="#/saldo">Sedekah subuh</a></div></div>`;
+  $("#zk_bayar")?.addEventListener("click", () => zkBayar("zakat-maal", total));
+}
+// Pesan ajakan afiliator untuk kalkulator zakat
+const zkAjakan = (u) => `*Jangan tunggu tahun berganti untuk membersihkan harta* 🌿
+${u}
+
+Assalamu'alaikum.
+
+Setahun ini, Allah titipkan rezeki lewat gaji, usaha, tabungan, atau hasil panen kita. Sudahkah kita memeriksa, adakah hak orang lain di dalamnya?
+
+Banyak yang ingin berzakat, tetapi bingung menghitungnya. Sekarang cukup isi angkanya di *Kalkulator Zakat WIZ Cabang ${CFG.cabang}*, hasilnya langsung terlihat.
+
+Penghasilan, emas, dagangan, tabungan, saham, sampai hasil panen, semuanya bisa dihitung. Bila belum wajib, Anda pun jadi tenang karena sudah tahu.
+
+Cek zakat Anda sekarang:
+${u}`;
 
 /* ---------- Pundi ---------- */
 route(/^#\/pundi(?:\/([\w-]+))?$/, async (kode) => {
@@ -533,6 +573,9 @@ route(/^#\/mitra$/, async () => {
     <div class="linkrow"><span class="ib">${ic("wallet")}</span><span class="tx"><b>Sedekah Terjadwal</b><span>Komisi tercatat setiap kali sedekah tersalur</span></span>
       <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan sedekah terjadwal" onclick="copy('${origin}/saldo?ref=${me.me.kode}','Tautan sedekah terjadwal')">${ic("copy", 18)}</button>
       <a class="btn green" style="padding:8px 10px" aria-label="Bagikan tautan sedekah terjadwal ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", sdAjakan(`${origin}/saldo?ref=${me.me.kode}`))}">${ic("wa", 18)}</a></div>
+    <div class="linkrow"><span class="ib">${ic("calc")}</span><span class="tx"><b>Kalkulator Zakat</b><span>Zakat yang ditunaikan lewat tautan ini tercatat atas nama Anda</span></span>
+      <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan kalkulator zakat" onclick="copy('${origin}/zakat?ref=${me.me.kode}','Tautan kalkulator zakat')">${ic("copy", 18)}</button>
+      <a class="btn green" style="padding:8px 10px" aria-label="Bagikan kalkulator zakat ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", zkAjakan(`${origin}/zakat?ref=${me.me.kode}`))}">${ic("wa", 18)}</a></div>
     ${me.campaigns.map((c) => `<div class="linkrow"><span class="ib o">${ic(c.ikon)}</span><span class="tx"><b>${esc(c.judul)}</b><span>${rpk(c.terkumpul)} terkumpul</span></span>
       <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan" onclick="copy('${link(c)}','Tautan')">${ic("copy", 18)}</button>
       <a class="btn green" style="padding:8px 10px" aria-label="Bagikan ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", `*${c.judul}*\n${link(c)}\n\n${c.cerita_wa || c.ringkas || ""}\n\nYuk ikut berbagi lewat WIZ Cabang ${CFG.cabang}. Donasi lewat tautan ini:\n${link(c)}`)}">${ic("wa", 18)}</a></div>`).join("")}

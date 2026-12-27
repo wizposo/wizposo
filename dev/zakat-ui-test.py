@@ -1,0 +1,35 @@
+# Uji kalkulator zakat di browser (Playwright). Server MOCK=1 dan api-test sudah dijalankan.
+from playwright.sync_api import sync_playwright
+import re, sys
+H = "http://localhost:8788"; gagal = []
+def ok(c, m):
+    print(("✓ " if c else "✗ ") + m); c or gagal.append(m)
+with sync_playwright() as p:
+    b = p.chromium.launch(); g = b.new_context(viewport={"width": 390, "height": 844}, service_workers="block").new_page()
+    err = []; g.on("pageerror", lambda e: err.append(str(e)))
+    g.request.post(H + "/api/admin/login", data={"email": "admin@wiz.id", "password": "rahasia123"})
+    g.request.put(H + "/api/admin/settings", data={"harga_emas": 2000000, "harga_perak": 25000, "nisab_gram": 85, "harga_beras": 15000, "beras_per_jiwa": 2.5})
+    ok(re.match(r"\d{4}-", g.request.get(H + "/api/public/config").json()["harga_tgl"]), "tanggal harga acuan tercatat")
+    g.goto(H + "/zakat?ref=0001"); g.wait_for_selector("#zform"); ok(g.url.endswith("/zakat?ref=0001"), "alamat /zakat tetap")
+    tab = lambda t: g.click(f'[data-t="{t}"]'); isi = lambda k, v: g.fill("#z_" + k, str(v)); hasil = lambda: g.inner_text("#zres")
+    tab("emas"); ok("Rp170.000.000" in g.inner_text("#zk_nisab") and "Rp14.875.000" in g.inner_text("#zk_nisab"), "nisab emas 85 g dan perak 595 g")
+    tab("penghasilan"); ok(not g.inner_text("#zk_nisab").strip() and "Rp7.640.144" in g.inner_text("#zform") and not g.query_selector("#z_pokok"), "penghasilan: nisab BAZNAS, bruto")
+    isi("gaji", 7640143); ok("Belum mencapai nisab" in hasil(), "gaji Rp1 di bawah nisab bulanan: belum wajib")
+    isi("gaji", 7640144); ok("Rp191.004" in hasil(), "gaji tepat nisab: 2,5%")
+    isi("gaji", 7000000); isi("lain", 640144); ok("Rp191.004" in hasil(), "bonus ikut dihitung"); isi("lain", "")
+    isi("gaji", 20000000); ok("Rp500.000" in hasil(), "gaji 20 jt → Rp500.000")
+    g.click('[data-pil=periode] [data-v=tahun]'); ok("Belum" in hasil(), "20 jt per tahun belum nisab"); isi("gaji", 91681728); ok("Rp2.292.044" in hasil(), "nisab setahun Rp91.681.728"); isi("gaji", 0)
+    tab("emas"); isi("emas_g", "50,5"); ok("Belum" in hasil() and "Rp101.000.000" in hasil(), "emas 50,5 g belum nisab")
+    tab("tabungan"); isi("kas", 69000000); ok("Rp4.250.000" in hasil(), "emas + tabungan digabung mencapai nisab (170 jt)")
+    isi("utang_t", 1); ok("Belum" in hasil(), "utang jatuh tempo mengurangi harta")
+    isi("utang_t", 0); g.uncheck("#z_haul"); ok("belum genap setahun" in hasil() and "#zk_bayar" and not g.query_selector("#zk_bayar"), "belum haul: tidak diwajibkan"); g.check("#z_haul")
+    tab("dagang"); isi("stok", 30000000); isi("piutang", 10000000); isi("utang_d", 40000000); ok("Rp4.250.000" in hasil(), "dagang dikurangi utang usaha")
+    tab("tani"); isi("panen", 652); isi("h_panen", 7000); ok("Nisab 653 kg" in hasil(), "gabah 652 kg belum nisab")
+    isi("panen", 1000); ok("Rp350.000" in hasil() and "Rp4.600.000" in hasil(), "gabah 1.000 kg irigasi 5% = Rp350.000; total semua jenis dijumlah")
+    g.click('[data-pil=air] [data-v="10"]'); ok("Rp700.000" in hasil(), "tadah hujan 10%"); g.click('[data-pil=tani] [data-v=beras]'); isi("panen", 520); ok("52 kg beras" in hasil(), "beras 520 kg tepat nisab")
+    g.click("#zk_bayar"); g.wait_for_selector("#d_nom"); ok(g.input_value("#d_nom") == "4.614.000" and "Zakat Maal" in g.inner_text("#sheet"), "bayar masuk program zakat dengan jumlah tepat: " + g.input_value("#d_nom")); g.keyboard.press("Escape")
+    tab("fitrah"); isi("jiwa", 4); ok("Rp150.000" in hasil(), "fitrah 4 jiwa")
+    g.reload(); g.wait_for_selector("#zform"); tab("tabungan"); g.click('[data-n=perak]'); isi("kas", 14875000); ok("Rp371.875" in hasil(), "acuan nisab perak")
+    ok(g.evaluate("document.documentElement.scrollWidth") == 390 and not err, f"tidak melebar, tanpa error {err}")
+    b.close()
+sys.exit(1 if gagal else 0)

@@ -1402,7 +1402,7 @@ VIEWS.pengaturan = async () => {
         ${rek.map((r, i) => `<div class="fg">${field("r_bank" + i, "Bank", r.bank || "")}${field("r_no" + i, "Nomor rekening", r.no || "", { num: true })}${field("r_an" + i, "Atas nama", r.an || "Wahdah Inspirasi Zakat", { full: true })}</div>`).join("<hr style='border:0;border-top:1px dashed var(--line);margin:12px 0'>")}
         <label class="f">Gambar QRIS statis (opsional)</label><label class="cover-prev" style="aspect-ratio:1;max-width:220px;cursor:pointer" for="qr_f" id="qr_p">${qrisId ? `<img src="/api/media/${qrisId}" alt="QRIS">` : `<span>${ic("plus", 24)}<br>Unggah QRIS</span>`}</label><input type="file" id="qr_f" accept="image/*" hidden>
         ${qrisId ? `<button class="btn ghost xs" style="margin-top:8px" id="qr_x">Hapus QRIS</button>` : ""}</div>
-      <div class="panel" style="margin-top:16px"><h2>Zakat & pundi</h2><div class="fg">${field("s_emas", "Harga emas per gram", s.harga_emas, { pre: "Rp", num: true, hint: "Perbarui berkala; menentukan nisab." })}${field("s_nisab", "Nisab (gram emas)", s.nisab_gram, { num: true })}
+      <div class="panel" style="margin-top:16px"><h2>Zakat & pundi</h2><div class="fg">${field("s_emas", "Harga emas per gram", s.harga_emas, { pre: "Rp", num: true, hint: "Perbarui berkala; menentukan nisab." })}${field("s_perak", "Harga perak per gram", s.harga_perak, { pre: "Rp", num: true, hint: s.harga_tgl ? "Harga terakhir diubah " + tglD(s.harga_tgl + " 00:00:00") + "." : "Dipakai di kalkulator zakat." })}${field("s_nisab", "Nisab (gram emas)", s.nisab_gram, { num: true })}${field("s_nhasil", "Nisab penghasilan per bulan", s.nisab_hasil, { pre: "Rp", num: true, hint: "Ketetapan BAZNAS. Perbarui bila ada SK baru setiap tahun." })}
         ${field("s_beras", "Harga beras per kg", s.harga_beras, { pre: "Rp", num: true })}${field("s_kg", "Beras per jiwa (kg)", s.beras_per_jiwa)}
         ${field("s_pj", "Jadwal jemput pundi", s.pundi_jadwal)}${field("s_pw", "Wilayah layanan pundi", s.pundi_wilayah)}</div></div>
       <div class="panel" style="margin-top:16px"><h2>Lapangan, slip & surat</h2><div class="fg">
@@ -1435,7 +1435,7 @@ VIEWS.pengaturan = async () => {
         <div class="list">${admins.map((a) => `<a class="it" href="#" data-ea="${a.id}"><span class="tx"><b>${esc(a.nama)}</b>${a.aktif ? "" : ' <span class="tag st-failed">nonaktif</span>'}<small>${esc(ROLES[a.role] || a.role)} · ${esc([a.email, a.wa ? "+" + a.wa : ""].filter(Boolean).join(" · "))}${a.wilayah ? " · " + esc(a.wilayah) : ""}</small></span>${ic("ext", 16)}</a>`).join("")}</div>
         <button class="btn ghost sm" style="margin-top:8px" id="add_a">${ic("plus")} Tambah pengguna</button> <button class="btn ghost sm" style="margin-top:8px" onclick="location.hash='#akun'">Akun saya</button></div>
     </div></div>`);
-  bindMoney("s_min", "s_emas", "s_beras");
+  bindMoney("s_min", "s_nhasil", "s_perak", "s_emas", "s_beras");
   trustEditor(s.trust_items, s.cabang);
   $("#qr_f").onchange = async () => { const f = $("#qr_f").files[0]; if (!f) return; try { const data = await resizeImage(f, 1000); qrisId = (await api("admin/media", { method: "POST", body: { gambar: data } })).id; $("#qr_p").innerHTML = `<img src="${data}" alt="QRIS">`; toast("QRIS diunggah. Klik Simpan."); } catch (e) { toast(e.message); } };
   $("#qr_x")?.addEventListener("click", () => { qrisId = null; $("#qr_p").innerHTML = `<span>QRIS dihapus. Klik Simpan.</span>`; });
@@ -1444,7 +1444,7 @@ VIEWS.pengaturan = async () => {
     try {
       const body = { cabang: val("s_cabang"), tagline: val("s_tag"), min_donasi: num(val("s_min")), wa_admin: val("s_wa_admin"), wa_ambulans: val("s_wa_amb"), wa_pundi: val("s_wa_pundi"),
         rekening: [0, 1, 2].map((i) => ({ bank: val("r_bank" + i), no: val("r_no" + i), an: val("r_an" + i) })).filter((r) => r.bank && r.no), qris_media_id: qrisId,
-        harga_emas: num(val("s_emas")), nisab_gram: num(val("s_nisab")), harga_beras: num(val("s_beras")), beras_per_jiwa: parseFloat(val("s_kg").replace(",", ".")) || 2.5,
+        harga_emas: num(val("s_emas")), harga_perak: num(val("s_perak")), nisab_gram: num(val("s_nisab")), nisab_hasil: num(val("s_nhasil")), harga_beras: num(val("s_beras")), beras_per_jiwa: parseFloat(val("s_kg").replace(",", ".")) || 2.5,
         pundi_jadwal: val("s_pj"), pundi_wilayah: val("s_pw"), kantor_alamat: val("s_ktr"), call_center: val("s_cc"), kode_cabang: val("s_kode").toUpperCase(),
         kab_default: val("s_kab"), provinsi_default: val("s_prov"), jemput_tanggal: Math.min(28, Math.max(1, num(val("s_jt")) || 10)), amplop_periode: val("s_ap"), midtrans_production: $("#s_mtp").checked, notif_donatur: $("#s_nd").checked, notif_admin: $("#s_na").checked,
         notif_fundraiser: $("#s_nf").checked, notif_pundi: $("#s_np").checked, fr_auto_aktif: $("#s_fa").checked, saldo_aktif: $("#s_sal").checked, fr_apresiasi: val("s_fap"), upah_afiliator_persen: Math.min(100, Number(val("s_upa").replace(",", ".")) || 0), upah_zisko_persen: Math.min(100, Number(val("s_upz").replace(",", ".")) || 0), tarik_min: num(val("s_tmin")) };
