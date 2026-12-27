@@ -119,6 +119,7 @@ MOCK=1 MIDTRANS_SERVER_KEY=test-key node --no-warnings dev/server.mjs
 node --no-warnings dev/api-test.mjs
 node --no-warnings dev/field-test.mjs
 node --no-warnings dev/arsip-test.mjs
+node --no-warnings dev/saldo-test.mjs    # saldo sedekah terjadwal (setelah api-test)
 ```
 Server uji memakai SQLite bawaan Node (versi 22.5 atau lebih baru) sebagai pengganti D1 dan meniru Midtrans dan Fonnte.
 
@@ -133,3 +134,13 @@ public/assets/     app.js (donatur), admin.js (pengurus), lapangan.js (petugas),
 google-drive/      konektor Apps Script (Code.gs) dan panduan Google Drive
 dev/               server dan uji lokal (tidak dipakai di Cloudflare)
 ```
+
+## Saldo Sedekah Terjadwal
+
+Donatur mengisi saldo di `/#/saldo`, lalu cron (tiap 15 menit, WITA) menyalurkannya ke program infak/sedekah pilihannya. Kode: `lib/saldo.js`.
+
+- `saldo_mutasi` adalah buku besar. Saldo = jumlah mutasi, tidak disimpan di kolom lain. Jangan mengubah tabel ini dengan tangan.
+- Top up dicatat di `saldo_topup` sebagai titipan. Baru menjadi donasi (`metode='saldo'`) dan menghasilkan komisi saat disalurkan.
+- Pemotongan, donasi, dan status eksekusi disimpan dalam satu transaksi. Kunci unik mencegah potongan ganda.
+- Donasi saldo yang dibatalkan admin mengembalikan dana ke saldo donatur.
+- Admin: menu Saldo sedekah. Pendaftaran bisa ditutup di Pengaturan.
