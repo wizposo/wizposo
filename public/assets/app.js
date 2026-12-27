@@ -267,7 +267,7 @@ route(/^#\/?$/, async () => {
       <button onclick="openDonate('sedekah-jumat')"><span class="q">${ic("calendar", 26)}</span>Sedekah Jumat</button>
       <button onclick="location.hash='#/ambulans'"><span class="q r">${ic("ambulance", 26)}</span>Ambulans gratis</button>
     </div>
-    <a class="joinfr" href="#/saldo" style="margin-top:12px"><span class="ib">${ic("wallet", 22)}</span><span><h3>Sedekah Terjadwal</h3><p>Isi saldo sekali, lalu bersedekah otomatis setiap subuh atau hari Jumat, mulai Rp1.000.</p></span></a>
+    <a class="joinfr" href="#/saldo" style="margin-top:12px"><span class="ib">${ic("wallet", 22)}</span><span><h3>Sedekah subuh, tak terlewat lagi</h3><p>Isi saldo sekali, lalu tersalur otomatis setiap subuh atau hari pilihan Anda, mulai Rp1.000.</p></span></a>
     <a class="joinfr" href="#/qurban" style="margin-top:12px"><span class="ib o">${ic("heart", 22)}</span><span><h3>Tabungan Qurban</h3><p>Menabung sedikit demi sedikit sesuai kemampuan untuk qurban Idul Adha. Daftar, setor, dan pantau tabungan Anda.</p></span></a>
     <div class="sec"><h2>Program pilihan</h2><a href="#/program">Lihat semua</a></div>
     <div class="hscroll">${feat.map((c) => campCard(c)).join("")}</div>
@@ -531,8 +531,8 @@ route(/^#\/mitra$/, async () => {
       <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan qurban" onclick="copy('${origin}/qurban?ref=${me.me.kode}','Tautan qurban')">${ic("copy", 18)}</button>
       <a class="btn green" style="padding:8px 10px" aria-label="Bagikan tautan qurban ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", `Assalamu'alaikum, yuk ikut Tabungan Qurban WIZ Cabang ${CFG.cabang}. Menabung sedikit demi sedikit sesuai kemampuan, pelunasan sebelum Idul Adha:\n${origin}/qurban?ref=${me.me.kode}`)}">${ic("wa", 18)}</a></div>
     <div class="linkrow"><span class="ib">${ic("wallet")}</span><span class="tx"><b>Sedekah Terjadwal</b><span>Komisi tercatat setiap kali sedekah tersalur</span></span>
-      <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan sedekah terjadwal" onclick="copy('${origin}/?ref=${me.me.kode}#/saldo','Tautan sedekah terjadwal')">${ic("copy", 18)}</button>
-      <a class="btn green" style="padding:8px 10px" aria-label="Bagikan tautan sedekah terjadwal ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", `Assalamu'alaikum, yuk istiqamah sedekah subuh bersama WIZ Cabang ${CFG.cabang}. Isi saldo sekali, lalu tersalur otomatis sesuai hari dan jam pilihan kita, mulai Rp1.000:\n${origin}/?ref=${me.me.kode}#/saldo`)}">${ic("wa", 18)}</a></div>
+      <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan sedekah terjadwal" onclick="copy('${origin}/saldo?ref=${me.me.kode}','Tautan sedekah terjadwal')">${ic("copy", 18)}</button>
+      <a class="btn green" style="padding:8px 10px" aria-label="Bagikan tautan sedekah terjadwal ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", sdAjakan(`${origin}/saldo?ref=${me.me.kode}`))}">${ic("wa", 18)}</a></div>
     ${me.campaigns.map((c) => `<div class="linkrow"><span class="ib o">${ic(c.ikon)}</span><span class="tx"><b>${esc(c.judul)}</b><span>${rpk(c.terkumpul)} terkumpul</span></span>
       <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan" onclick="copy('${link(c)}','Tautan')">${ic("copy", 18)}</button>
       <a class="btn green" style="padding:8px 10px" aria-label="Bagikan ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", `*${c.judul}*\n${link(c)}\n\n${c.cerita_wa || c.ringkas || ""}\n\nYuk ikut berbagi lewat WIZ Cabang ${CFG.cabang}. Donasi lewat tautan ini:\n${link(c)}`)}">${ic("wa", 18)}</a></div>`).join("")}
@@ -844,6 +844,22 @@ function qbDashboard(d) {
 const SD_HARI = ["", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Ahad"];
 const SD_JAM = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
 let SD_INFO = null;
+// Pesan ajakan afiliator: tautan di atas dan di bawah
+const sdAjakan = (u) => `*Sedekah Subuh, Tak Terlewat Lagi* 🌅
+${u}
+
+Assalamu'alaikum.
+
+Pernah berniat sedekah setiap subuh, lalu terlewat karena pagi terlalu sibuk? Banyak dari kita mengalaminya.
+
+Bayangkan besok pagi, selesai shalat Subuh, ponsel Anda bergetar: _"Alhamdulillah, sedekah Anda sudah tersalurkan."_ Hari baru dimulai, dan kebaikan Anda sudah berjalan.
+
+Di WIZ Cabang ${CFG.cabang}, cukup isi saldo sekali. Setiap subuh tersalur sendiri, mulai *Rp1.000*, ke program yang Anda pilih: pendidikan, kesehatan, dakwah, atau kemanusiaan. Setiap sedekah dikabari lewat WhatsApp.
+
+Rasulullah ﷺ bersabda: _"Amalan yang paling dicintai Allah adalah yang terus-menerus, walaupun sedikit."_ (HR. Bukhari dan Muslim)
+
+Yuk, kita jaga bersama. Mulai di sini:
+${u}`;
 const sdInfo = async () => (SD_INFO = await api("public/saldo"));
 const sdMetode = () => [...(CFG.gateway ? [["gateway", "Bayar otomatis (QRIS, VA, e-wallet)"]] : []), ...((CFG.rekening || []).length ? [["transfer", "Transfer bank"]] : []), ...(CFG.qris ? [["qris", "QRIS cabang"]] : [])];
 const sdOpsiMetode = () => sdMetode().map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
@@ -880,13 +896,32 @@ route(/^#\/saldo$/, async () => {
   header("Sedekah Terjadwal", "#/"); nav("");
   await sdInfo();
   const simpan = store.get("saldo_token", ""), metode = sdMetode();
-  view(`<section class="hero" style="padding:18px"><small>Saldo Sedekah</small><h1 style="font-size:22px">Isi sekali, bersedekah setiap subuh</h1>
-      <p style="margin:0">Titipkan dana, tentukan nominal, hari, dan jamnya. WIZ menyalurkannya otomatis dan mengabari Anda lewat WhatsApp.</p></section>
-    ${simpan ? `<a class="btn green block" style="margin-top:12px" href="#/saldo/${esc(simpan)}">${ic("wallet", 20)} Buka saldo saya</a>` : ""}
-    <div class="card" style="margin-top:12px"><ol class="sd-cara"><li><b>Isi saldo</b>, misalnya Rp30.000.</li><li><b>Atur jadwal</b>, misalnya Rp1.000 setiap hari pukul 04:30.</li><li><b>Tersalur otomatis.</b> Saat saldo hampir habis, kami kirim tautan top up.</li></ol></div>
+  const bisa = SD_INFO.buka && metode.length && SD_INFO.program.length;
+  view(`${simpan ? `<a class="btn green block" style="margin-bottom:12px" href="#/saldo/${esc(simpan)}">${ic("wallet", 20)} Buka saldo saya</a>` : ""}
+    <img class="sd-judul" src="/assets/saldo-judul.jpg?v=1" width="1080" height="1080" alt="Sedekah subuh, tak terlewat lagi. Pilihan tujuan: rumah dakwah dan pesantren, pendidikan yatim dan dhuafa, kesehatan dan ambulans, modal usaha UMKM, bantuan kemanusiaan, dai pelosok dan mualaf.">
+    ${bisa ? `<button class="btn primary block sd-ke">Mulai sedekah subuh saya</button>` : ""}
+    <section class="sd-naskah">
+      <h2>Bayangkan subuh Anda besok</h2>
+      <p>Azan baru saja selesai. Rumah masih tenang. Anda melipat sajadah, lalu ponsel bergetar pelan:</p>
+      <div class="sd-wa"><small>WIZ Cabang ${esc(CFG.cabang)} · 04.30</small>Alhamdulillah, sedekah Anda <b>Rp1.000</b> untuk <b>Sedekah Subuh</b> sudah tersalurkan otomatis.</div>
+      <p>Hari baru saja dimulai, dan Anda sudah memberi. Rasakan tenangnya melangkah keluar rumah dengan hati seperti itu.</p>
+      <h2>Niat itu sudah lama ada, bukan?</h2>
+      <p>Hari pertama, kita semangat. Hari ketiga, bangun agak terlambat. Pekan berikutnya, pagi habis untuk anak, dapur, dan pekerjaan. Sedekah subuh pun menunggu “besok saja”.</p>
+      <p>Hati Anda tidak berubah. Anda hanya butuh satu hal yang menjaga niat itu tetap berjalan, juga di pagi yang paling sibuk.</p>
+      <blockquote>“Amalan yang paling dicintai Allah adalah yang terus-menerus, walaupun sedikit.”<cite>HR. Bukhari dan Muslim</cite></blockquote>
+      <h2>Seribu rupiah, setiap subuh</h2>
+      <p>Mungkin terasa kecil. Tetapi 100 orang yang istiqamah berarti Rp100.000 setiap subuh, dan Rp3.000.000 dalam sebulan. Anda bisa menjadi salah satu dari mereka.</p>
+      <p>Dan setiap pagi, ada doa yang Rasulullah ﷺ kabarkan:</p>
+      <blockquote>“Ya Allah, berikanlah ganti kepada orang yang berinfak.”<cite>Doa malaikat setiap pagi, HR. Bukhari dan Muslim</cite></blockquote>
+    </section>
+    ${SD_INFO.program.length ? `<div class="sec"><h2>Siapa yang ingin Anda bantu?</h2></div>
+    <div class="hscroll sd-prog">${SD_INFO.program.map((c) => { const [fg, bg] = kc(c); return `<button type="button" class="cc" data-pilih="${c.id}"><span class="cv ${c.cover ? "" : "noimg"}" style="background:${bg};color:${fg}">${c.cover ? `<img src="${esc(c.cover)}" alt="" loading="lazy">` : ic(c.ikon, 44)}</span><span class="bd"><h3>${esc(c.judul)}</h3><p>${esc(c.ringkas || "")}</p><span class="sd-pl">${bisa ? "Pilih program ini" : ""}</span></span></button>`; }).join("")}</div>` : ""}
+    <div class="sec"><h2>Caranya sekali saja</h2></div>
+    <div class="card"><ol class="sd-cara"><li><b>Isi saldo</b>, misalnya Rp30.000. Cukup untuk 30 subuh.</li><li><b>Pilih</b> program, nominal, hari, dan jamnya.</li><li><b>Selesai.</b> Setiap subuh tersalur sendiri, dan Anda dikabari lewat WhatsApp.</li></ol>
+      <p class="hint" style="margin:12px 0 0">Jadwal bisa dijeda atau dipindah ke program lain kapan saja. Saldo adalah titipan sedekah, jadi tidak bisa ditarik kembali.</p></div>
     ${!SD_INFO.buka ? `<div class="info">${ic("info", 20)}<span>Pendaftaran baru sedang ditutup. Donatur yang sudah terdaftar tetap bisa membuka saldonya.</span></div>`
     : !metode.length || !SD_INFO.program.length ? `<div class="info">${ic("info", 20)}<span>Pendaftaran belum bisa dilakukan karena metode pembayaran atau program belum diatur admin.</span></div>`
-    : `<div class="sec"><h2>${simpan ? "Daftarkan nomor lain" : "Mulai sekarang"}</h2></div>
+    : `<div class="sec" id="sd_mulai"><h2>${simpan ? "Daftarkan nomor lain" : "Titipkan sedekah subuh Anda"}</h2></div>
     <form class="card" id="sd_form" novalidate>
       <label class="f" for="sd_top" style="margin-top:0">Isi saldo awal</label><div class="inp"><span>Rp</span><input id="sd_top" inputmode="numeric" value="30.000"></div>
       <div class="hint">Minimal ${rp(SD_INFO.min_topup)}. <span id="sd_kira"></span></div>
@@ -899,12 +934,15 @@ route(/^#\/saldo$/, async () => {
       <label class="sd-cek"><input type="checkbox" id="sd_anon"> <span>Tampilkan nama saya sebagai "Hamba Allah"</span></label>
       <label class="sd-cek"><input type="checkbox" id="sd_setuju"> <span>Saya menitipkan dana ini kepada WIZ (akad <b>wakalah</b>) untuk disedekahkan sesuai jadwal saya. Saya paham saldo <b>tidak bisa ditarik kembali</b>, tetapi bisa dialihkan ke program infak atau sedekah lain.</span></label>
       <div class="err" id="sd_err" hidden></div>
-      <button class="btn primary block" type="submit" style="margin-top:14px">Lanjut ke pembayaran</button></form>`}
+      <button class="btn primary block" type="submit" style="margin-top:14px">Bismillah, saya mulai</button><p class="hint" style="text-align:center;margin-bottom:0">Langkah berikutnya: pembayaran.</p></form>`}
     <div class="sec"><h2>Sudah pernah mendaftar?</h2></div>
     <form class="card" id="sd_minta" novalidate><label class="f" for="sd_wa2" style="margin-top:0">Nomor WhatsApp terdaftar</label><div class="inp"><span>+62</span><input id="sd_wa2" inputmode="tel" placeholder="812xxxxxxx"></div>
       <div class="err" id="sd_err2" hidden></div><button class="btn ghost block" type="submit" style="margin-top:10px">Kirim tautan saldo ke WhatsApp</button></form>`);
   $("#sd_minta").onsubmit = (e) => { e.preventDefault(); sdKirim(e.target.querySelector("button"), $("#sd_err2"), "Mengirim…", async () => { await api("public/saldo/tautan", { method: "POST", body: { wa: $("#sd_wa2").value } }); toast("Bila nomor terdaftar, tautan dikirim ke WhatsApp Anda."); }); };
   if (!$("#sd_form")) return;
+  const keForm = () => $("#sd_mulai").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  $(".sd-ke").onclick = keForm;
+  $$("[data-pilih]").forEach((b) => (b.onclick = () => { $("#sd_prog").value = b.dataset.pilih; keForm(); toast("Program dipilih"); }));
   sdJadwalBind(); fmtInput($("#sd_top"));
   const kira = () => { const s = num($("#sd_nom").value), n = s ? Math.floor(num($("#sd_top").value) / s) : 0; $("#sd_kira").textContent = n ? `Cukup untuk ${n.toLocaleString("id-ID")} kali sedekah.` : ""; };
   ["#sd_top", "#sd_nom"].forEach((s) => $(s).addEventListener("input", kira)); kira();

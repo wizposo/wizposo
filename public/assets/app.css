@@ -385,3 +385,15 @@ header.top .more svg{width:22px;height:22px;fill:currentColor}
 .sd-m small{display:block;color:var(--muted);font-weight:400}
 .sd-m>b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .sd-plus{color:var(--green-t)}
+.sd-judul{display:block;width:100%;height:auto;border-radius:20px;margin-bottom:12px}
+.sd-naskah{padding:6px 2px 0;font-size:15.5px;line-height:1.7}
+.sd-naskah h2{font-size:20px;line-height:1.3;margin:24px 0 8px;font-weight:800;text-wrap:balance}
+.sd-naskah p{margin:0 0 12px}
+.sd-naskah blockquote{margin:16px 0;padding:14px 16px;background:var(--green-50);border-radius:14px;font-weight:600;line-height:1.6}
+.sd-naskah cite{display:block;margin-top:6px;font-style:normal;font-weight:500;font-size:12.5px;color:var(--muted)}
+.sd-wa{background:var(--card);border-radius:4px 16px 16px 16px;box-shadow:var(--shadow);padding:12px 14px;margin:4px 32px 16px 0;font-size:14.5px;line-height:1.55}
+.sd-wa small{display:block;color:var(--green-t);font-weight:700;margin-bottom:4px}
+.sd-prog .cc{color:var(--ink);padding:0}
+.sd-prog .cc p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sd-pl{margin-top:auto;color:var(--green-t);font-weight:700;font-size:13px}
+#sd_mulai{scroll-margin-top:72px}
