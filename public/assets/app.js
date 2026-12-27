@@ -196,7 +196,7 @@ async function router() {
   clearInterval(liveTimer); clearInterval(payTimer); $(".cta")?.remove(); $(".popmenu")?.remove(); $("#nav").hidden = false;
   // Alamat rapi /c/slug dan /berita/slug (tautan bagikan) dibaca sebagai rute aplikasi
   const pm = /^\/(c|program|berita)\/([\w-]+)\/?$/.exec(location.pathname);
-  let h = location.hash || (pm ? (pm[1] === "berita" ? "#/berita/" : "#/c/") + pm[2] : "#/");
+  let h = location.hash || (pm ? (pm[1] === "berita" ? "#/berita/" : "#/c/") + pm[2] : /^\/saldo\/?$/.test(location.pathname) ? "#/saldo" : "#/");
   rapikanAlamat(h);
   const legacy = h.match(/^#(kotak|pundi)-(.+)$/i); if (legacy) { location.replace(`#/${legacy[1].toLowerCase()}/${legacy[2]}`); return; }
   for (const [re, fn] of ROUTES) {
@@ -209,7 +209,7 @@ async function router() {
 // dari address bar tetap memunculkan gambar sampul saat dibagikan di WhatsApp/Facebook.
 function rapikanAlamat(h) {
   const m = /^#\/(c|berita)\/([\w-]+)$/.exec(h);
-  const target = m ? `/${m[1]}/${m[2]}${location.search}` : location.pathname !== "/" ? `/${location.search}${h}` : null;
+  const target = m ? `/${m[1]}/${m[2]}${location.search}` : h === "#/saldo" ? `/saldo${location.search}` : location.pathname !== "/" ? `/${location.search}${h}` : null;
   if (target && target !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", target);
 }
 let RUTE_T = null;
