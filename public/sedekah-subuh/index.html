@@ -182,6 +182,7 @@
         <p class="sub" style="margin-bottom:18px">Satu langkah kecil hari ini, kebiasaan baik untuk seumur hidup.</p>
         <a class="btn" href="https://chat.whatsapp.com/EpVmDBIi8Sb4WJCzAhZ98o">Gabung Grup WhatsApp Sahabat Sedekah</a>
         <div style="margin-top:16px"><a class="btn ghost" data-donasi href="https://wizposo.pages.dev/c/sedekah-subuh">Langsung Sedekah Subuh</a></div>
+        <div style="margin-top:12px"><a class="btn ghost" data-saldo href="https://wizposo.pages.dev/#/saldo">Atur Sedekah Subuh Otomatis</a></div>
         <div class="alt">Tidak ingin masuk grup? Anda tetap bisa langsung bersedekah.</div>
       </div>
     </div>
@@ -206,6 +207,8 @@
     var ref = (new URLSearchParams(location.search).get("ref") || "").replace(/[^\w-]/g, "").slice(0, 30);
     var url = "https://wizposo.pages.dev/c/sedekah-subuh" + (ref ? "?ref=" + encodeURIComponent(ref) : "");
     document.querySelectorAll("[data-donasi]").forEach(function (a) { a.href = url; });
+    var saldo = "https://wizposo.pages.dev/" + (ref ? "?ref=" + encodeURIComponent(ref) : "") + "#/saldo";
+    document.querySelectorAll("[data-saldo]").forEach(function (a) { a.href = saldo; });
   })();
 </script>
 </body>
