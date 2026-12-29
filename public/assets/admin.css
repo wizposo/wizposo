@@ -68,7 +68,7 @@ table.t small{color:var(--muted);display:block;font-size:12px}
 .segs button.on{border-color:var(--green-t);background:var(--green-50);color:var(--green-t)}
 .sect{margin:22px 0 10px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .chk{display:flex;gap:10px;align-items:center;font-size:14px;margin-top:12px}
-.chk input{width:18px;height:18px;accent-color:#046B5C}
+.chk input{flex:none;width:18px;height:18px;accent-color:#046B5C}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all}
 .qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
 .qrs .q{background:#FFFFFF;color:#1B2925;border-radius:12px;padding:12px;text-align:center;border:1px solid var(--line)}
@@ -194,3 +194,8 @@ a.kpi{color:var(--ink);display:block} a.kpi:hover{box-shadow:0 0 0 2px var(--gre
 .gal-act button.del{color:var(--danger)}
 .gal-act button:first-child{margin-right:auto}
 .gal-add{display:grid;place-items:center;text-align:center;color:var(--green-t);cursor:pointer;border:2px dashed var(--line);font-size:13px}
+
+.kabar-cek{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:14px;line-height:1.45}
+.kabar-cek input{width:18px;height:18px;flex:none;margin:1px 0 0;accent-color:var(--green)}
+.kabar-cek small{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+.kabar-cek:has(input:disabled){cursor:default;opacity:.8}

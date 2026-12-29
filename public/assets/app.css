@@ -419,3 +419,31 @@ header.top .more svg{width:22px;height:22px;fill:currentColor}
 .zk-guna div{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:14px 8px;text-align:center;font-size:12.5px;color:var(--muted);line-height:1.4}
 .zk-guna b{display:block;color:var(--ink);font-size:13.5px;margin-top:6px}
 .zk-guna .ic{color:var(--green-t)}
+
+/* ---------- Donasi Saya ---------- */
+.rw3{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.rw3 .s b{font-size:16px}
+.rw-bln{margin:14px 2px 8px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.rw-kode{font-size:24px!important;letter-spacing:.35em;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.rw-ulang{display:flex;justify-content:space-between;gap:12px;margin-top:10px}
+.rw-ulang button{padding:10px 2px;font-size:13.5px;font-weight:700;color:var(--green-t)}
+.rw-ulang button:disabled{color:var(--muted);font-weight:500}
+/* ---------- Ramadan ---------- */
+.rm-hero{background:#0B3B34;padding:22px 20px}
+.rm-hero h1{font-size:26px;line-height:1.2;text-wrap:balance}
+.rm-hero .btn{position:relative;z-index:1}
+.joinfr.rm-kartu{background:#0B3B34}
+.rm-pola{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rm-pola button{text-align:left;padding:12px;border-radius:14px;background:var(--card);border:1.5px solid var(--line)}
+.rm-pola button.on{border-color:var(--green-t);background:var(--green-50)}
+.rm-pola button:disabled{opacity:.45}
+.rm-pola b{display:block;font-size:15px}
+.rm-pola small{color:var(--muted);font-size:12px;line-height:1.35;display:block}
+.rm-tot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--green-50);font-size:14px}
+.rm-tot b{font-size:20px;font-variant-numeric:tabular-nums;color:var(--green-t)}
+.rm-tot small{flex:1 0 100%;color:var(--muted);font-size:12.5px}
+.rm-kisi{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:10px 0 6px}
+.rm-kisi i{aspect-ratio:1;display:grid;place-items:center;border-radius:8px;font-style:normal;font-size:11px;font-weight:600;color:var(--muted);background:var(--line)}
+.rm-kisi i.on{background:var(--green);color:#fff}
+.zk-nama{display:grid;gap:8px}
+.prog-pill small{display:block;font-weight:500;font-size:12px;color:var(--muted);line-height:1.4}

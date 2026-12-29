@@ -92,7 +92,7 @@ function modal(title, body, foot = "", wide = false) {
 function closeModal() { $("#modalBg").hidden = true; }
 $("#modalBg").addEventListener("click", (e) => { if (e.target.id === "modalBg") closeModal(); });
 addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
-const mErr = (m) => { const e = $("#m_err"); e.textContent = m; e.hidden = false; };
+const mErr = (m) => { const e = $("#m_err"); e.textContent = m; e.hidden = false; e.scrollIntoView({ block: "nearest" }); };
 async function busy(btn, fn) { const t = btn.innerHTML; btn.disabled = true; btn.textContent = "Menyimpan…"; try { await fn(); } catch (e) { mErr(e.message); } finally { btn.disabled = false; btn.innerHTML = t; } }
 
 /* ---------- State & boot ---------- */
@@ -476,7 +476,7 @@ async function campForm(c = {}) {
       <button class="btn ghost xs" data-cadd="p">+ Paragraf</button><button class="btn ghost xs" data-cadd="h">+ Subjudul</button>
       <label class="btn ghost xs" style="cursor:pointer">+ Gambar<input type="file" id="c_imgs" accept="image/*" multiple hidden></label>
       <button class="btn ghost xs" data-cadd="video">+ Video</button><button class="btn ghost xs" data-cadd="quote">+ Kutipan</button></div>
-    ${c.id ? `<div class="sect">Kabar terbaru</div><div class="list" id="upd"></div><div class="fg">${field("u_judul", "Judul kabar", "", { full: true, ph: "Contoh: Alhamdulillah, bantuan tahap 1 disalurkan" })}${field("u_isi", "Isi kabar", "", { area: true, full: true })}</div>
+    ${c.id ? `<div class="sect">Kabar terbaru</div><div class="list" id="upd"></div><div class="fg">${field("u_judul", "Judul kabar", "", { full: true, ph: "Contoh: Alhamdulillah, bantuan tahap 1 disalurkan" })}${field("u_isi", "Isi kabar", "", { area: true, full: true })}</div>${kabarCek("u_wa")}
       <button class="btn ghost sm" style="margin-top:8px" id="u_add">${ic("plus")} Terbitkan kabar</button>` : ""}`,
     `${c.id ? `<button class="btn danger sm" id="c_del" style="margin-right:auto">Hapus</button><a class="btn ghost sm" href="/c/${esc(c.slug)}" target="_blank" rel="noopener">${ic("ext")} Lihat</a>` : ""}<button class="btn primary sm" id="c_save">Simpan</button>`);
   bindMoney("c_target");
@@ -496,7 +496,8 @@ async function campForm(c = {}) {
     $("#upd").innerHTML = u.map((x) => `<div class="it"><span class="tx"><b>${esc(x.judul)}</b><small>${tglD(x.created_at)} · ${esc((x.isi || "").slice(0, 80))}</small></span><button class="btn danger xs" data-du="${x.id}">Hapus</button></div>`).join("") || `<p class="hint">Belum ada kabar. Kabar penyaluran membuat donatur percaya dan kembali berdonasi.</p>`;
     $$("[data-du]").forEach((b) => b.onclick = async () => { await api("admin/updates/" + b.dataset.du, { method: "DELETE" }); loadU(); }); };
   loadU();
-  $("#u_add").onclick = (e) => busy(e.target, async () => { await api(`admin/campaigns/${c.id}/updates`, { method: "POST", body: { judul: val("u_judul"), isi: val("u_isi") } }); $("#u_judul").value = ""; $("#u_isi").value = ""; toast("Kabar diterbitkan"); loadU(); });
+  $("#u_add").onclick = (e) => busy(e.target, async () => { await api(`admin/campaigns/${c.id}/updates`, { method: "POST", body: { judul: val("u_judul"), isi: val("u_isi"), kabari: $("#u_wa").checked } }).then((r) => toast(r.kabar ? r.kabar.info : "Kabar diterbitkan")); $("#u_judul").value = ""; $("#u_isi").value = ""; loadU(); });
+  kabarInfo("#u_wa", c.id);
 }
 
 /* ---------- Donatur (CRM) ---------- */
@@ -1247,7 +1248,7 @@ VIEWS.saldo = async () => {
   const buka = new URLSearchParams(location.hash.split("?")[1] || "").get("topup"); if (buka) history.replaceState(null, "", "#saldo");
   const d = await api("admin/saldo"), perlu = d.topup.filter((t) => t.status === "pending" && (t.bukti_id || t.klaim_at)).length;
   const tab = (t) => `<tr><td>${tgl(t.created_at)}</td><td><b>${esc(t.nama)}</b><small class="mono">+${esc(t.wa)}</small></td><td class="num"><b>${rp(t.total)}</b>${t.kode_unik ? `<small>kode unik ${t.kode_unik}</small>` : ""}</td><td>${METODE[t.metode]}${t.status === "pending" ? `<small style="color:var(--orange-t)">${t.bukti_id ? "ada bukti" : t.klaim_at ? "menyatakan sudah transfer" : "belum ada bukti"}</small>` : ""}</td><td><span class="tag st-${t.status}">${STATUS[t.status]}</span>${t.oleh ? `<small>oleh ${esc(t.oleh)}</small>` : ""}</td><td><button class="btn ghost xs" data-tp="${esc(t.id)}">Periksa</button></td></tr>`;
-  main(`<div class="ph"><h1>Saldo sedekah</h1></div>
+  main(`<div class="ph"><h1>Saldo sedekah</h1>${can("keuangan") ? `<div class="acts"><button class="btn primary sm" id="sd_manual">${ic("plus")} Catat dana masuk</button></div>` : ""}</div>
     ${perlu ? `<div class="alert">${ic("alert")}<span><b>${perlu} top up</b> menunggu pencocokan mutasi.</span></div>` : ""}
     <div class="kpis"><div class="kpi hl"><small>Titipan belum disalurkan</small><b>${rp(d.titipan)}</b><span>harus tersedia di rekening WIZ</span></div><div class="kpi"><small>Tersalur hari ini</small><b>${rp(d.hari.total)}</b><span>${d.hari.berhasil} sedekah · ${d.hari.gagal} tidak terpotong</span></div>
       <div class="kpi"><small>Total sudah tersalur</small><b>${rp(d.tersalur.total)}</b><span>${d.tersalur.n} sedekah</span></div><div class="kpi"><small>Donatur dengan jadwal aktif</small><b>${d.akun_aktif}</b><span>dari ${d.akun_total} terdaftar</span></div></div>
@@ -1256,6 +1257,7 @@ VIEWS.saldo = async () => {
     <div class="panel" style="margin-top:16px"><h2>Donatur</h2><div class="tw"><table class="t"><thead><tr><th>Nama</th><th>Afiliator</th><th class="num">Saldo</th><th class="num">Setoran terakhir</th><th class="num">Jadwal aktif</th><th></th></tr></thead><tbody>
       ${d.akun.map((a) => `<tr><td><b>${esc(a.nama)}</b><small class="mono">+${esc(a.wa)}</small></td><td>${esc(a.fr_nama || "-")}</td><td class="num"><b>${rp(a.saldo)}</b></td><td class="num">${a.dasar ? rp(a.dasar) : "-"}</td><td class="num">${a.jadwal_aktif}</td><td><button class="btn ghost xs" data-ak="${a.id}">Rincian</button></td></tr>`).join("") || `<tr><td colspan="6" class="hint" style="text-align:center;padding:24px">Belum ada pendaftar. Bagikan tautan ${esc(location.origin)}/#/saldo</td></tr>`}</tbody></table></div></div>`);
   const periksa = (id) => { const t = d.topup.find((x) => x.id === id); if (t) sdTopup(t); else toast("Top up tidak ada di daftar terbaru."); };
+  $("#sd_manual")?.addEventListener("click", () => sdManual());
   $$("[data-tp]").forEach((b) => (b.onclick = () => periksa(b.dataset.tp)));
   $$("[data-ak]").forEach((b) => (b.onclick = async () => { try { sdAkun(await api("admin/saldo/" + b.dataset.ak)); } catch (e) { toast(e.message); } }));
   if (buka) periksa(buka);
@@ -1275,10 +1277,66 @@ function sdTopup(t) {
 function sdAkun(a) {
   const ST = { aktif: "Aktif", tunggu: "Menunggu saldo", jeda: "Dijeda" }, JN = { topup: "Top up", sedekah: "Sedekah", kembali: "Dana kembali", koreksi: "Koreksi" };
   modal(esc(a.nama), `<p class="hint" style="margin-top:0">+${esc(a.wa)} · terdaftar ${tglD(a.created_at)}</p><div class="kpis"><div class="kpi hl"><small>Saldo</small><b>${rp(a.saldo)}</b></div><div class="kpi"><small>Tersalur</small><b>${rp(a.tersalur)}</b><span>${a.kali} kali</span></div></div>
-    <div class="sect">Jadwal</div><div class="list">${a.jadwal.map((j) => `<div class="it"><span class="tx"><b>${rp(j.nominal)} · ${esc(j.program || "-")}</b><small>${esc(j.teks)} · ${ST[j.status] || j.status}</small></span></div>`).join("") || `<p class="hint">Belum ada jadwal.</p>`}</div>
+    <div class="sect">Jadwal</div><div class="list">${a.jadwal.map((j) => `<div class="it"><span class="tx"><b>${rp(j.nominal)} · ${esc(j.program || "-")}</b><small>${esc(j.teks)} · ${ST[j.status] || j.status}</small></span>${can("keuangan") && j.status !== "selesai" ? `<button class="btn ghost xs" data-jh="${j.id}">Hapus</button>` : ""}</div>`).join("") || `<p class="hint">Belum ada jadwal.</p>`}</div>
     <div class="sect">Riwayat</div><div class="tw"><table class="t"><tbody>${a.mutasi.map((m) => `<tr><td>${tgl(m.created_at)}</td><td>${JN[m.jenis] || esc(m.jenis)}<small>${esc(m.program || m.keterangan || "")}</small></td><td class="num">${m.jumlah > 0 ? "+" : "−"}${rp(Math.abs(m.jumlah))}</td></tr>`).join("") || `<tr><td class="hint">Belum ada transaksi.</td></tr>`}</tbody></table></div>`,
-    can("crm") ? `<button class="btn ghost sm" id="ak_link">${ic("wa")} Kirim tautan saldo ke donatur</button>` : "", true);
+    `${can("crm") ? `<button class="btn ghost sm" id="ak_link">${ic("wa")} Kirim tautan saldo ke donatur</button>` : ""}${can("keuangan") ? `<button class="btn ghost sm" id="ak_jad">${ic("plus")} Tambah jadwal</button><button class="btn primary sm" id="ak_dana">${ic("plus")} Catat dana masuk</button>` : ""}`, true);
+  $("#ak_dana")?.addEventListener("click", () => sdManual(a));
+  $("#ak_jad")?.addEventListener("click", (e) => busy(e.currentTarget, () => sdJadwalBaru(a)));
+  $$("[data-jh]").forEach((b) => (b.onclick = () => { const j = a.jadwal.find((x) => String(x.id) === b.dataset.jh);
+    modal("Hapus jadwal", `<p>Jadwal <b>${rp(j.nominal)}</b> untuk ${esc(j.program || "-")}, ${esc(j.teks)}, dihapus. Saldo tidak berkurang dan donatur dikabari lewat WhatsApp.</p>`, `<button class="btn danger sm" id="jh_ya">Ya, hapus</button>`);
+    $("#jh_ya").onclick = (e) => busy(e.currentTarget, async () => { const r = await api(`admin/saldo/${a.id}/jadwal/${j.id}`, { method: "DELETE" }); toast(r.info); sdAkun(await api("admin/saldo/" + a.id)); }); }));
   $("#ak_link")?.addEventListener("click", (e) => busy(e.currentTarget, async () => { await api(`admin/saldo/${a.id}/tautan`, { method: "POST" }); closeModal(); toast("Tautan dikirim ke WhatsApp donatur"); }));
+}
+
+// Isian jadwal yang dipakai "Catat dana masuk" dan "Tambah jadwal"
+const SD_HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Ahd"];
+const sdIsianJadwal = (info) => `<div class="full"><label class="f" for="mj_prog">Program tujuan</label><div class="inp"><select id="mj_prog">${info.program.map((c) => `<option value="${c.id}">${esc(c.judul)}</option>`).join("")}</select></div></div>
+  ${field("mj_nom", "Nominal tiap sedekah", "", { pre: "Rp", num: 1, ph: "minimal 1.000" })}
+  <div><label class="f" for="mj_jam">Jam penyaluran (WITA)</label><div class="inp"><select id="mj_jam"></select></div></div>
+  <div class="full"><label class="f" for="mj_pola">Berulang</label><div class="inp"><select id="mj_pola"><option value="harian">Setiap hari</option><option value="mingguan">Hari tertentu</option>${info.ramadan ? `<option value="ramadan">Setiap malam Ramadan</option><option value="ramadan10">10 malam terakhir Ramadan</option>` : ""}</select></div></div>
+  <div class="full" id="mj_hari" hidden style="display:flex;flex-wrap:wrap;gap:4px 14px">${SD_HARI.map((h, i) => `<label class="chk"><input type="checkbox" value="${i + 1}" ${i === 4 ? "checked" : ""}> ${h}</label>`).join("")}</div>`;
+function sdPasangJadwal(ubah = () => {}) {
+  const jam = () => { const rm = val("mj_pola").startsWith("ramadan"), lama = val("mj_jam"), d = rm ? ["04:00", "21:00"] : Array.from({ length: 96 }, (_, i) => `${String(i >> 2).padStart(2, "0")}:${["00", "15", "30", "45"][i % 4]}`);
+    $("#mj_jam").innerHTML = d.map((x) => `<option>${x}</option>`).join(""); $("#mj_jam").value = d.includes(lama) ? lama : rm ? "04:00" : "04:30"; $("#mj_hari").style.display = val("mj_pola") === "mingguan" ? "flex" : "none"; ubah(); };
+  $("#mj_hari").hidden = false; $("#mj_pola").onchange = jam; $("#mj_nom").oninput = (e) => { const n = num(e.target.value); e.target.value = n ? n.toLocaleString("id-ID") : ""; ubah(); }; $$("#mj_hari input").forEach((x) => (x.onchange = ubah)); jam();
+}
+const sdBacaJadwal = () => ({ campaign_id: val("mj_prog"), nominal_sedekah: num(val("mj_nom")), pola: val("mj_pola"), hari: $$("#mj_hari input:checked").map((x) => x.value), jam: val("mj_jam") });
+async function sdJadwalBaru(a) {
+  const info = await api("public/saldo");
+  modal("Tambah jadwal", `<p class="hint" style="margin-top:0">${esc(a.nama)} · saldo ${rp(a.saldo)}</p><div class="fg">${sdIsianJadwal(info)}</div>`, `<button class="btn green sm" id="mj_ok">${ic("check")} Simpan jadwal</button>`);
+  sdPasangJadwal(); $("#mj_ok").onclick = (e) => busy(e.currentTarget, async () => { const r = await api(`admin/saldo/${a.id}/jadwal`, { method: "POST", body: sdBacaJadwal() }); toast(r.info); sdAkun(await api("admin/saldo/" + a.id)); });
+}
+// Uang sudah diterima lebih dulu: nominal dicatat apa adanya, tanpa kode unik
+async function sdManual(a = null) {
+  let info; try { info = await api("public/saldo"); } catch (e) { return toast(e.message); }
+  const kunci = Array.from(crypto.getRandomValues(new Uint8Array(11)), (x) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[x % 31]).join(""), kini = new Date(Date.now() + 288e5).toISOString().slice(0, 10);
+  let akun = null, urut = 0;
+  modal("Catat dana masuk", `<p class="hint" style="margin-top:0">Untuk uang yang <b>sudah diterima</b> dan ingin disalurkan terjadwal. Nominal dicatat apa adanya, tanpa kode unik.</p>
+    <div class="fg">${field("ma_wa", "Nomor WhatsApp donatur", a ? "+" + a.wa : "", { num: 1, ph: "0812 3456 7890" })}${field("ma_nama", "Nama donatur", a?.nama || "")}
+      <div class="full" id="ma_info"></div>
+      ${field("ma_nom", "Nominal diterima", "", { pre: "Rp", num: 1, ph: "mis. 300.000" })}
+      <div><label class="f" for="ma_met">Diterima lewat</label><div class="inp"><select id="ma_met"><option value="transfer">Transfer bank</option><option value="qris">QRIS</option><option value="tunai">Tunai</option></select></div></div>
+      ${field("ma_tgl", "Tanggal diterima", kini, { type: "date" })}${field("ma_cat", "Catatan (opsional)", "", { ph: "mis. titipan lewat rekening BSI" })}
+      <div id="ma_baru" class="full fg">${field("ma_ref", "Kode afiliator (opsional)", "", { ph: "mis. 0001" })}<div><label class="f" for="ma_sap">Sapaan</label><div class="inp"><select id="ma_sap"><option value="">Tanpa sapaan</option><option>Bapak</option><option>Ibu</option></select></div></div></div></div>
+    <label class="chk" style="margin-top:14px"><input type="checkbox" id="ma_jad" checked> <b>Buatkan jadwal sedekahnya sekarang</b></label>
+    <div class="fg" id="ma_jbox" style="margin-top:8px">${sdIsianJadwal(info)}</div><p class="hint" id="ma_kira" aria-live="polite"></p>
+    <label class="chk" id="ma_sbox"><input type="checkbox" id="ma_setuju"> Donatur sudah setuju dananya dititipkan ke WIZ untuk disalurkan terjadwal (akad wakalah)</label>
+    <label class="chk"><input type="checkbox" id="ma_kabar" checked> Kabari donatur lewat WhatsApp beserta tautan saldonya</label><div id="ma_dobel"></div>`, `<button class="btn green sm" id="ma_ok">${ic("check")} Catat dana</button>`, true);
+  $("#ma_tgl").max = kini;
+  const kira = () => { const s = num(val("mj_nom")), n = num(val("ma_nom")) + (akun?.saldo || 0), p = val("mj_pola"), h = $$("#mj_hari input:checked").length, k = s ? Math.floor(n / s) : 0;
+    $("#ma_kira").textContent = !$("#ma_jad").checked ? "Dana masuk saldo dulu. Donatur bisa mengatur jadwalnya sendiri lewat tautan." : !s || !num(val("ma_nom")) ? "" : !k ? "Nominal tiap sedekah lebih besar dari dana yang tersedia." : `Cukup untuk ${k.toLocaleString("id-ID")} kali sedekah${p === "harian" ? ` (${k.toLocaleString("id-ID")} hari)` : p === "mingguan" && h ? ` (sekitar ${Math.ceil(k / h).toLocaleString("id-ID")} pekan)` : ""}${n % s ? `, sisa ${rp(n % s)}` : ""}${akun?.jadwal.length ? ". Jadwal lain ikut memakai saldo ini" : ""}.`; };
+  const dobel = (l) => { $("#ma_dobel").innerHTML = l.length ? `<div class="alert" style="margin-top:12px">${ic("alert")}<span>${l.map(esc).join("<br>")}</span></div><label class="chk"><input type="checkbox" id="ma_tetap"> Ini uang yang berbeda, tetap catat</label>` : ""; };
+  const cari = async (awal) => { const u = ++urut, r = await api(`admin/saldo/cari?wa=${encodeURIComponent(val("ma_wa"))}&nominal=${num(val("ma_nom"))}`).catch(() => ({})); if (u !== urut || !$("#ma_wa")) return;
+    const lama = akun; akun = r.akun || null; $("#ma_info").innerHTML = akun ? `<div class="hint"><b>${esc(akun.nama)}</b> sudah punya saldo ${rp(akun.saldo)}. Dana ini ditambahkan ke sana.${akun.jadwal.length ? `<br>Jadwal yang ada: ${akun.jadwal.map((j) => `${rp(j.nominal)} untuk ${esc(j.program || "-")}, ${esc(j.teks)}`).join("; ")}.` : ""}</div>` : "";
+    $("#ma_nama").disabled = !!akun; if (akun) $("#ma_nama").value = akun.nama; else if (lama) $("#ma_nama").value = r.donatur?.nama || ""; else if (r.donatur?.nama && !val("ma_nama")) { $("#ma_nama").value = r.donatur.nama; $("#ma_sap").value = ["Bapak", "Ibu"].includes(r.donatur.sapaan) ? r.donatur.sapaan : ""; }
+    $("#ma_baru").style.display = akun ? "none" : ""; $("#ma_sbox").style.display = akun?.setuju ? "none" : ""; if (akun?.id !== lama?.id) { $("#ma_jad").checked = !akun?.jadwal.length; $("#ma_jbox").style.display = $("#ma_jad").checked ? "" : "none"; } if (!$("#ma_tetap")?.checked) dobel(r.dobel || []); kira(); };
+  $("#ma_wa").onchange = () => cari(); $("#ma_nom").onchange = () => cari(); $("#ma_nom").oninput = (e) => { const n = num(e.target.value); e.target.value = n ? n.toLocaleString("id-ID") : ""; kira(); };
+  $("#ma_jad").onchange = () => { $("#ma_jbox").style.display = $("#ma_jad").checked ? "" : "none"; kira(); };
+  sdPasangJadwal(kira); if (a) cari();
+  $("#ma_ok").onclick = (e) => busy(e.currentTarget, async () => {
+    const r = await api("admin/saldo/manual", { method: "POST", body: { kunci, wa: val("ma_wa"), nama: val("ma_nama"), sapaan: val("ma_sap"), ref: val("ma_ref"), nominal: num(val("ma_nom")), metode: val("ma_met"), tanggal: val("ma_tgl"), catatan: val("ma_cat"), setuju: $("#ma_setuju").checked, kabari: $("#ma_kabar").checked, tetap: !!$("#ma_tetap")?.checked, jadwal: $("#ma_jad").checked ? sdBacaJadwal() : null } });
+    if (r.dobel) { dobel(r.dobel); $("#ma_dobel").scrollIntoView({ block: "center" }); return toast("Periksa dulu, mungkin uang ini sudah tercatat."); }
+    closeModal(); toast(r.info); VIEWS.saldo(); });
 }
 
 /* ---------- Upah & penarikan ---------- */
@@ -1405,6 +1463,10 @@ VIEWS.pengaturan = async () => {
       <div class="panel" style="margin-top:16px"><h2>Zakat & pundi</h2><div class="fg">${field("s_emas", "Harga emas per gram", s.harga_emas, { pre: "Rp", num: true, hint: "Perbarui berkala; menentukan nisab." })}${field("s_perak", "Harga perak per gram", s.harga_perak, { pre: "Rp", num: true, hint: s.harga_tgl ? "Harga terakhir diubah " + tglD(s.harga_tgl + " 00:00:00") + "." : "Dipakai di kalkulator zakat." })}${field("s_nisab", "Nisab (gram emas)", s.nisab_gram, { num: true })}${field("s_nhasil", "Nisab penghasilan per bulan", s.nisab_hasil, { pre: "Rp", num: true, hint: "Ketetapan BAZNAS. Perbarui bila ada SK baru setiap tahun." })}
         ${field("s_beras", "Harga beras per kg", s.harga_beras, { pre: "Rp", num: true })}${field("s_kg", "Beras per jiwa (kg)", s.beras_per_jiwa)}
         ${field("s_pj", "Jadwal jemput pundi", s.pundi_jadwal)}${field("s_pw", "Wilayah layanan pundi", s.pundi_wilayah)}</div></div>
+      <div class="panel" style="margin-top:16px"><h2>Ramadan & fidyah</h2><p class="hint" style="margin-top:0">Ubah tanggal setelah penetapan pemerintah. Semua jadwal sedekah Ramadan donatur ikut menyesuaikan.</p><div class="fg">
+        ${field("s_rm1", "1 Ramadan", s.ramadan_mulai, { type: "date" })}${field("s_rm2", "Idul Fitri (1 Syawal)", s.ramadan_lebaran, { type: "date" })}
+        ${field("s_fid", "Fidyah per orang per hari", s.fidyah_harian, { pre: "Rp", num: true, hint: "Bawaan mengikuti ketetapan BAZNAS 2026." })}</div>
+        <label class="kabar-cek"><input type="checkbox" id="s_rma" ${s.ramadan_aktif ? "checked" : ""}> <span><b>Tampilkan sedekah Ramadan</b><small>Jadwal yang sudah berjalan tidak terpengaruh.</small></span></label></div>
       <div class="panel" style="margin-top:16px"><h2>Lapangan, slip & surat</h2><div class="fg">
         ${field("s_ktr", "Alamat kantor (di surat persetujuan)", s.kantor_alamat, { full: true })}${field("s_cc", "Call center", s.call_center)}${field("s_kode", "Kode cabang (ID donatur)", s.kode_cabang, { hint: "Contoh PSO → ID donatur PSO-00012" })}
         ${field("s_kab", "Kab./Kota bawaan di slip", s.kab_default)}${field("s_prov", "Provinsi bawaan di slip", s.provinsi_default)}
@@ -1435,7 +1497,7 @@ VIEWS.pengaturan = async () => {
         <div class="list">${admins.map((a) => `<a class="it" href="#" data-ea="${a.id}"><span class="tx"><b>${esc(a.nama)}</b>${a.aktif ? "" : ' <span class="tag st-failed">nonaktif</span>'}<small>${esc(ROLES[a.role] || a.role)} · ${esc([a.email, a.wa ? "+" + a.wa : ""].filter(Boolean).join(" · "))}${a.wilayah ? " · " + esc(a.wilayah) : ""}</small></span>${ic("ext", 16)}</a>`).join("")}</div>
         <button class="btn ghost sm" style="margin-top:8px" id="add_a">${ic("plus")} Tambah pengguna</button> <button class="btn ghost sm" style="margin-top:8px" onclick="location.hash='#akun'">Akun saya</button></div>
     </div></div>`);
-  bindMoney("s_min", "s_nhasil", "s_perak", "s_emas", "s_beras");
+  bindMoney("s_min", "s_fid", "s_nhasil", "s_perak", "s_emas", "s_beras");
   trustEditor(s.trust_items, s.cabang);
   $("#qr_f").onchange = async () => { const f = $("#qr_f").files[0]; if (!f) return; try { const data = await resizeImage(f, 1000); qrisId = (await api("admin/media", { method: "POST", body: { gambar: data } })).id; $("#qr_p").innerHTML = `<img src="${data}" alt="QRIS">`; toast("QRIS diunggah. Klik Simpan."); } catch (e) { toast(e.message); } };
   $("#qr_x")?.addEventListener("click", () => { qrisId = null; $("#qr_p").innerHTML = `<span>QRIS dihapus. Klik Simpan.</span>`; });
@@ -1445,6 +1507,7 @@ VIEWS.pengaturan = async () => {
       const body = { cabang: val("s_cabang"), tagline: val("s_tag"), min_donasi: num(val("s_min")), wa_admin: val("s_wa_admin"), wa_ambulans: val("s_wa_amb"), wa_pundi: val("s_wa_pundi"),
         rekening: [0, 1, 2].map((i) => ({ bank: val("r_bank" + i), no: val("r_no" + i), an: val("r_an" + i) })).filter((r) => r.bank && r.no), qris_media_id: qrisId,
         harga_emas: num(val("s_emas")), harga_perak: num(val("s_perak")), nisab_gram: num(val("s_nisab")), nisab_hasil: num(val("s_nhasil")), harga_beras: num(val("s_beras")), beras_per_jiwa: parseFloat(val("s_kg").replace(",", ".")) || 2.5,
+        ramadan_mulai: val("s_rm1"), ramadan_lebaran: val("s_rm2"), ramadan_aktif: $("#s_rma").checked, fidyah_harian: num(val("s_fid")),
         pundi_jadwal: val("s_pj"), pundi_wilayah: val("s_pw"), kantor_alamat: val("s_ktr"), call_center: val("s_cc"), kode_cabang: val("s_kode").toUpperCase(),
         kab_default: val("s_kab"), provinsi_default: val("s_prov"), jemput_tanggal: Math.min(28, Math.max(1, num(val("s_jt")) || 10)), amplop_periode: val("s_ap"), midtrans_production: $("#s_mtp").checked, notif_donatur: $("#s_nd").checked, notif_admin: $("#s_na").checked,
         notif_fundraiser: $("#s_nf").checked, notif_pundi: $("#s_np").checked, fr_auto_aktif: $("#s_fa").checked, saldo_aktif: $("#s_sal").checked, fr_apresiasi: val("s_fap"), upah_afiliator_persen: Math.min(100, Number(val("s_upa").replace(",", ".")) || 0), upah_zisko_persen: Math.min(100, Number(val("s_upz").replace(",", ".")) || 0), tarik_min: num(val("s_tmin")) };
@@ -1458,6 +1521,20 @@ VIEWS.pengaturan = async () => {
 };
 
 /* ---------- Dokumentasi penyaluran ---------- */
+// Kotak centang "kabari donatur": tampilkan jumlah penerima, kunci bila sudah pernah dikirim
+const kabarCek = (id) => `<label class="kabar-cek"><input type="checkbox" id="${id}"> <span><b>Kabari donatur program ini lewat WhatsApp</b><small id="${id}_i">Memeriksa jumlah donatur…</small></span></label>`;
+async function kabarInfo(sel, campaignId, laporan = 0, bawaan = true) {
+  const c = $(sel), i = $(sel + "_i"); if (!c) return;
+  const set = (on, kunci, teks) => { c.checked = on; c.disabled = kunci; i.textContent = teks; };
+  if (!campaignId) return set(false, true, "Pilih program terkait lebih dulu agar donaturnya bisa dikabari.");
+  try {
+    const r = await api(`admin/kabar/${campaignId}?laporan=${laporan || 0}`);
+    if (r.terkirim) set(false, true, `Sudah dikabarkan ke ${r.terkirim.n} donatur pada ${tglD(r.terkirim.created_at)}. Setiap laporan hanya dikirim sekali.`);
+    else if (!r.wa_siap) set(false, true, "Belum aktif. Atur Fonnte dan nyalakan notifikasi donatur di Pengaturan.");
+    else if (!r.n) set(false, true, "Belum ada donatur program ini yang punya nomor WhatsApp.");
+    else set(bawaan, false, `${r.n} donatur akan menerima judul, ringkasan, dan tautannya. Dikirim sekali, bertahap.`);
+  } catch (e) { set(false, true, e.message); }
+}
 VIEWS.berita = async () => {
   const rows = await api("admin/articles");
   main(`<div class="ph"><h1>Dokumentasi penyaluran</h1><div class="acts"><button class="btn primary sm" onclick="artForm()">${ic("plus")} Tulis dokumentasi</button></div></div>
@@ -1485,10 +1562,14 @@ async function artForm(id) {
     <div class="addbar"><span class="hint">Tambah:</span>
       <button class="btn ghost xs" data-add="p">+ Paragraf</button><button class="btn ghost xs" data-add="h">+ Subjudul</button>
       <label class="btn ghost xs" style="cursor:pointer">+ Gambar<input type="file" id="ar_imgs" accept="image/*" multiple hidden></label>
-      <button class="btn ghost xs" data-add="video">+ Video</button><button class="btn ghost xs" data-add="quote">+ Kutipan</button></div>`,
+      <button class="btn ghost xs" data-add="video">+ Video</button><button class="btn ghost xs" data-add="quote">+ Kutipan</button></div>${kabarCek("ar_wa")}`,
     `${id ? `<button class="btn danger sm" id="ar_del" style="margin-right:auto">Hapus</button>` : ""}${a.status === "terbit" && a.slug ? `<a class="btn ghost sm" href="/#/berita/${esc(a.slug)}" target="_blank" rel="noopener">${ic("ext")} Lihat</a>` : ""}
      <button class="btn ghost sm" id="ar_draf">Simpan draf</button><button class="btn primary sm" id="ar_pub">${ic("check")} Terbitkan</button>`, true);
   bindMoney("ar_ters");
+  // Tombol terbit menyebut jumlah donatur, supaya pesan massal tidak terkirim tanpa disadari
+  const labelTerbit = () => { const n = parseInt($("#ar_wa_i").textContent, 10); $("#ar_pub").innerHTML = `${ic("check")} Terbitkan${$("#ar_wa").checked && n ? ` & kabari ${n} donatur` : ""}`; };
+  const cekKabar = async () => { await kabarInfo("#ar_wa", val("ar_camp"), id, a.status !== "terbit"); if ($("#ar_wa")) labelTerbit(); };
+  $("#ar_camp").addEventListener("change", cekKabar); $("#ar_wa").addEventListener("change", labelTerbit); cekKabar();
   const draw = () => {
     $("#blks").innerHTML = blocks.map((b, i) => `<div class="blk" data-i="${i}"><div class="bh"><b>${BLK[b.t]}</b>
         <button class="btn ghost xs" data-mv="-1" ${i ? "" : "disabled"} aria-label="Naik">↑</button><button class="btn ghost xs" data-mv="1" ${i < blocks.length - 1 ? "" : "disabled"} aria-label="Turun">↓</button><button class="btn danger xs" data-rm aria-label="Hapus blok">✕</button></div>
@@ -1523,10 +1604,10 @@ async function artForm(id) {
   galeriEditor("#ar_gal", gal);
   const save = (status) => async (e) => busy(e.currentTarget, async () => {
     const body = { judul: val("ar_judul"), campaign_id: val("ar_camp"), tanggal: val("ar_tgl"), lokasi: val("ar_lok"), penerima: a.penerima || 0, tersalur: a.tersalur || 0,
-      ringkas: val("ar_ring"), cover_id: gal.cover, galeri: gal.ids, status, blocks: blocks.map(({ src, ...b }) => b) };
+      ringkas: val("ar_ring"), cover_id: gal.cover, galeri: gal.ids, status, kabari: status === "terbit" && $("#ar_wa").checked, blocks: blocks.map(({ src, ...b }) => b) };
     if (status === "terbit" && !body.blocks.some((b) => (b.text || b.media_id || b.url))) throw new Error("Isi tulisan masih kosong.");
-    await api(id ? "admin/articles/" + id : "admin/articles", { method: id ? "PUT" : "POST", body });
-    closeModal(); toast(status === "terbit" ? "Dokumentasi diterbitkan" : "Draf disimpan"); if ((location.hash.slice(1) || "") === "berita") VIEWS.berita(); else location.hash = "#berita";
+    const r = await api(id ? "admin/articles/" + id : "admin/articles", { method: id ? "PUT" : "POST", body });
+    closeModal(); toast(status === "terbit" ? "Dokumentasi diterbitkan. " + (r.kabar?.info || "") : "Draf disimpan"); if ((location.hash.slice(1) || "") === "berita") VIEWS.berita(); else location.hash = "#berita";
   });
   $("#ar_draf").onclick = save("draf"); $("#ar_pub").onclick = save("terbit");
   $("#ar_del")?.addEventListener("click", async (e) => { const b = e.currentTarget; if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Klik lagi untuk hapus"; return; }

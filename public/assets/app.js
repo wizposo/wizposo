@@ -5,6 +5,7 @@
 
 /* ---------- Ikon ---------- */
 const ICONS = {
+  dots:'<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
   download:'<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/>',
   home:'<path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/>',
   grid:'<path d="M4 4h6v6h-6z"/><path d="M14 4h6v6h-6z"/><path d="M4 14h6v6h-6z"/><path d="M14 14h6v6h-6z"/>',
@@ -170,7 +171,7 @@ function header(title, backTo) {
     : `<button class="back" aria-label="Kembali" onclick="${backTo ? `location.hash='${backTo}'` : "history.length>1?history.back():location.hash='#/'"}">${ic("back", 20)}</button><div class="title">${esc(title)}</div>`;
 }
 function nav(active) {
-  const items = [["#/", "Beranda", "home"], ["#/program", "Program", "grid"], ["donasi", "Donasi", "heart"], ["#/riwayat", "Riwayat", "clock"], ["#/akun", "Akun", "user"]];
+  const items = [["#/", "Beranda", "home"], ["#/program", "Program", "grid"], ["donasi", "Donasi", "heart"], ["#/riwayat", "Donasi Saya", "clock"], ["#/akun", "Lainnya", "dots"]];
   $("#nav").innerHTML = items.map(([h, l, i]) => h === "donasi"
     ? `<button class="mid" onclick="openDonate('infak-terbaik')" aria-label="Donasi sekarang"><span class="c">${ic(i, 24)}</span><span>${l}</span></button>`
     : `<button class="${active === h ? "on" : ""}" onclick="location.hash='${h}'">${ic(i, 22)}<span>${l}</span></button>`).join("");
@@ -196,7 +197,7 @@ async function router() {
   clearInterval(liveTimer); clearInterval(payTimer); $(".cta")?.remove(); $(".popmenu")?.remove(); $("#nav").hidden = false;
   // Alamat rapi /c/slug dan /berita/slug (tautan bagikan) dibaca sebagai rute aplikasi
   const pm = /^\/(c|program|berita)\/([\w-]+)\/?$/.exec(location.pathname);
-  let h = location.hash || (pm ? (pm[1] === "berita" ? "#/berita/" : "#/c/") + pm[2] : /^\/(saldo|zakat)\/?$/.test(location.pathname) ? "#/" + location.pathname.replace(/\//g, "") : "#/");
+  let h = location.hash || (pm ? (pm[1] === "berita" ? "#/berita/" : "#/c/") + pm[2] : /^\/(saldo|zakat|ramadan)\/?$/.test(location.pathname) ? "#/" + location.pathname.replace(/\//g, "") : "#/");
   rapikanAlamat(h);
   const legacy = h.match(/^#(kotak|pundi)-(.+)$/i); if (legacy) { location.replace(`#/${legacy[1].toLowerCase()}/${legacy[2]}`); return; }
   for (const [re, fn] of ROUTES) {
@@ -209,7 +210,7 @@ async function router() {
 // dari address bar tetap memunculkan gambar sampul saat dibagikan di WhatsApp/Facebook.
 function rapikanAlamat(h) {
   const m = /^#\/(c|berita)\/([\w-]+)$/.exec(h);
-  const target = m ? `/${m[1]}/${m[2]}${location.search}` : /^#\/(saldo|zakat)$/.test(h) ? `${h.slice(1)}${location.search}` : location.pathname !== "/" ? `/${location.search}${h}` : null;
+  const target = m ? `/${m[1]}/${m[2]}${location.search}` : /^#\/(saldo|zakat|ramadan)$/.test(h) ? `${h.slice(1)}${location.search}` : location.pathname !== "/" ? `/${location.search}${h}` : null;
   if (target && target !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", target);
 }
 let RUTE_T = null;
@@ -267,6 +268,7 @@ route(/^#\/?$/, async () => {
       <button onclick="openDonate('sedekah-jumat')"><span class="q">${ic("calendar", 26)}</span>Sedekah Jumat</button>
       <button onclick="location.hash='#/ambulans'"><span class="q r">${ic("ambulance", 26)}</span>Ambulans gratis</button>
     </div>
+    ${CFG.ramadan ? `<a class="joinfr rm-kartu" href="#/ramadan" style="margin-top:12px"><span class="ib">${ic("moon", 22)}</span><span><h3>${CFG.ramadan.menuju ? `${CFG.ramadan.menuju} hari menuju Ramadan` : "Sedekah malam Ramadan"}</h3><p>Siapkan sedekah 30 malam atau 10 malam terakhir. Atur sekali, tersalur sendiri.</p></span></a>` : ""}
     <a class="joinfr" href="#/saldo" style="margin-top:12px"><span class="ib">${ic("wallet", 22)}</span><span><h3>Sedekah subuh, tak terlewat lagi</h3><p>Isi saldo sekali, lalu tersalur otomatis setiap subuh atau hari pilihan Anda, mulai Rp1.000.</p></span></a>
     <a class="joinfr" href="#/qurban" style="margin-top:12px"><span class="ib o">${ic("heart", 22)}</span><span><h3>Tabungan Qurban</h3><p>Menabung sedikit demi sedikit sesuai kemampuan untuk qurban Idul Adha. Daftar, setor, dan pantau tabungan Anda.</p></span></a>
     <div class="sec"><h2>Program pilihan</h2><a href="#/program">Lihat semua</a></div>
@@ -386,27 +388,37 @@ function zkGambar() {
     tabungan: () => zkUang("kas", "Tabungan, deposito, dan uang tunai") + zkUang("saham", "Nilai saham, reksa dana, atau investasi lain") + zkUang("utang_t", "Utang pribadi jatuh tempo", "Dikurangkan dari harta.") + haul,
     tani: () => `<label class="f" style="margin-top:0">Hasil panen berupa</label>${zkPilih("tani", ZK.tani, [["gabah", "Gabah"], ["beras", "Beras"]])}<label class="f">Pengairan</label>${zkPilih("air", ZK.air, [[5, "Irigasi berbiaya (5%)"], [10, "Tadah hujan (10%)"], [7.5, "Campuran (7,5%)"]])}` + zkBerat("panen", "Jumlah panen", "kg") + zkUang("h_panen", "Harga jual per kg", `Nisab ${ZK_TANI[ZK.tani][0]} kg ${ZK_TANI[ZK.tani][1]}. Dikeluarkan setiap panen, tanpa menunggu setahun. Untuk hasil kebun selain padi, pakai Perdagangan.`),
     fitrah: () => `<label class="f" for="z_jiwa" style="margin-top:0">Jumlah jiwa dalam keluarga</label><div class="inp"><input inputmode="numeric" id="z_jiwa" data-k="jiwa" value="${zkN("jiwa") || ""}" placeholder="0"><span>orang</span></div><label class="f" for="z_h_beras">Harga beras per kg</label><div class="inp"><span>Rp</span><input inputmode="numeric" id="z_h_beras" data-k="h_beras" value="${zkHarga("beras").toLocaleString("id-ID")}"></div>
-      <div class="hint">${String(CFG.beras_per_jiwa).replace(".", ",")} kg beras per jiwa. Dana dibelikan beras oleh amil dan disalurkan sebelum shalat Idul Fitri.</div>`,
+      <div class="hint">${String(CFG.beras_per_jiwa).replace(".", ",")} kg beras per jiwa. Dana dibelikan beras oleh amil dan disalurkan sebelum shalat Idul Fitri.</div>
+      <label class="f">Nama anggota keluarga <small>(opsional, tercantum di kuitansi)</small></label><div id="z_nama" class="zk-nama"></div>`,
   }[t]() + (harta ? `<div class="hint" style="margin-top:12px">Emas, perak, dagangan, dan tabungan <b>digabung</b> untuk mencapai nisab. Isi semua yang Anda punya.</div>` : "");
   $$("[data-n]").forEach((b) => (b.onclick = () => { ZK.nisab = b.dataset.n; zkGambar(); }));
   $$("[data-pil]").forEach((g) => g.querySelectorAll("button").forEach((b) => (b.onclick = () => { ZK[g.dataset.pil] = g.dataset.pil === "air" ? Number(b.dataset.v) : b.dataset.v; zkGambar(); })));
+  if (t === "fitrah") zkNama();
   $("#z_haul")?.addEventListener("change", (e) => { ZK.haul = e.target.checked; zkHasil(); });
   $$("[data-k]").forEach((el) => { if (!el.dataset.des) fmtInput(el);
-    el.addEventListener("input", () => { ZK.v[el.dataset.k] = el.dataset.des ? Math.max(0, parseFloat(el.value.replace(/\./g, "").replace(",", ".")) || 0) : num(el.value);
+    el.addEventListener("input", () => { if (el.dataset.k === "jiwa") setTimeout(zkNama, 0); ZK.v[el.dataset.k] = el.dataset.des ? Math.max(0, parseFloat(el.value.replace(/\./g, "").replace(",", ".")) || 0) : num(el.value);
       if (/^h_(emas|perak)$/.test(el.dataset.k)) $$("[data-n]").forEach((b) => (b.querySelector("b").textContent = rp((b.dataset.n === "emas" ? CFG.nisab_gram : ZK_PERAK) * zkHarga(b.dataset.n)))); zkHasil(); }); });
   zkHasil();
 }
+// Isian nama sebanyak jumlah jiwa (paling banyak 15 kolom)
+function zkNama() {
+  const el = $("#z_nama"); if (!el) return; const n = Math.min(15, zkN("jiwa")); ZK.nama ||= [];
+  if (el.children.length === n) return;
+  el.innerHTML = Array.from({ length: n }, (_, i) => `<div class="inp"><input aria-label="Nama jiwa ke-${i + 1}" maxlength="30" placeholder="${i ? `Anggota keluarga ${i + 1}` : "Kepala keluarga"}" value="${esc(ZK.nama[i] || "")}"></div>`).join("") || `<div class="hint" style="margin:0">Isi jumlah jiwa lebih dulu.</div>`;
+  el.querySelectorAll("input").forEach((x, i) => (x.oninput = () => (ZK.nama[i] = x.value)));
+}
+const zkCatatanFitrah = (j) => { const n = (ZK.nama || []).slice(0, Math.min(15, j)).map((x) => String(x || "").replace(/[·,]/g, " ").trim()).filter(Boolean); return `Zakat fitrah ${j} jiwa${n.length ? ": " + n.join(", ") : ""}`; };
 // Zakat hanya boleh masuk ke program zakat, tidak pernah dialihkan diam-diam ke infak
-function zkBayar(slug, jumlah) {
+function zkBayar(slug, jumlah, catatan = "") {
   const c = CAMPS.find((x) => x.slug === slug && x.jenis_dana === "zakat") || CAMPS.find((x) => x.jenis_dana === "zakat" && !/fitrah/.test(x.slug));
-  if (!c) return toast("Program zakat belum tersedia. Hubungi admin WIZ."); openDonate(c.slug, jumlah);
+  if (!c) return toast("Program zakat belum tersedia. Hubungi admin WIZ."); openDonate(c.slug, jumlah, { catatan });
 }
 function zkHasil() {
   const el = $("#zres");
   if (ZK.tab === "fitrah") {
     const j = zkN("jiwa"), z = Math.ceil(j * CFG.beras_per_jiwa * zkHarga("beras"));
     el.innerHTML = z ? `<div class="result ok"><div class="sm">Zakat fitrah ${j} jiwa (${zkKg(j * CFG.beras_per_jiwa)} kg beras)</div><div class="big">${rp(z)}</div><button class="btn primary block" style="margin-top:12px" id="zk_bayar">Titipkan zakat fitrah</button></div>` : "";
-    $("#zk_bayar")?.addEventListener("click", () => zkBayar("zakat-fitrah", z)); return;
+    $("#zk_bayar")?.addEventListener("click", () => zkBayar("zakat-fitrah", z, zkCatatanFitrah(j))); return;
   }
   const isi = zkHitung().bagian.filter((b) => b.isi), wajib = isi.filter((b) => b.wajib), total = wajib.reduce((s, b) => s + b.zakat, 0);
   if (!isi.length) { el.innerHTML = ""; return; }
@@ -429,6 +441,88 @@ Penghasilan, emas, dagangan, tabungan, saham, sampai hasil panen, semuanya bisa 
 
 Cek zakat Anda sekarang:
 ${u}`;
+
+/* ---------- Ramadan & fidyah ---------- */
+const hariTgl = (ymd) => tgl(ymd + " 00:00:00", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const rmAjakan = (u) => `*Sedekah 30 Malam Ramadan* 🌙
+${u}
+
+Assalamu'alaikum.
+
+Ramadan sebentar lagi. Setiap tahun kita berniat sedekah setiap malam, lalu ada malam yang terlewat karena lelah atau sibuk.
+
+Tahun ini, atur sekali saja. Pilih nominal dan programnya, lalu sedekah Anda tersalur sendiri setiap malam Ramadan, atau khusus di *10 malam terakhir*. Setiap malam Anda dikabari lewat WhatsApp.
+
+Rasulullah ﷺ adalah orang yang paling dermawan, dan beliau lebih dermawan lagi di bulan Ramadan. (HR. Bukhari dan Muslim)
+
+Siapkan sedekah Ramadan Anda di sini:
+${u}`;
+route(/^#\/ramadan$/, async () => {
+  header("Sedekah Ramadan", "#/"); nav("");
+  await sdInfo();
+  const R0 = SD_INFO.ramadan, simpan = store.get("saldo_token", ""), metode = sdMetode(), bisa = R0 && SD_INFO.buka && metode.length && SD_INFO.program.length;
+  const S = { pola: R0 && !R0.sisa.ramadan["04:00"] ? "ramadan10" : "ramadan", jam: "04:00", nom: 10000 };
+  const awal = (SD_INFO.program.find((c) => c.slug === "infak-terbaik") || SD_INFO.program[0])?.id;
+  view(`<section class="hero rm-hero"><small>${R0 ? (R0.jalan ? "Ramadan sedang berjalan" : `${R0.menuju} hari menuju Ramadan`) : "Ramadan"}</small><h1>Tiga puluh malam. Tidak satu pun terlewat.</h1><p>Atur sekali sekarang. Sedekah Anda tersalur sendiri setiap malam, juga di malam yang paling lelah.</p>
+      ${bisa ? `<button class="btn primary block" id="rm_ke">Siapkan sedekah saya</button>` : ""}</section>
+    <section class="sd-naskah"><blockquote>Rasulullah ﷺ adalah orang yang paling dermawan, dan beliau lebih dermawan lagi di bulan Ramadan.<cite>HR. Bukhari dan Muslim</cite></blockquote></section>
+    ${simpan && bisa ? `<div class="info">${ic("wallet", 20)}<span>Anda sudah punya saldo sedekah. <a href="#/saldo/${esc(simpan)}"><b>Buka saldo saya</b></a>, tekan "Tambah jadwal", lalu pilih malam Ramadan. Setelah itu top up langsung terbuka.</span></div>` : ""}
+    ${!bisa ? `<div class="info">${ic("info", 20)}<span>${R0 ? "Pendaftaran belum bisa dilakukan karena pembayaran atau program belum diatur admin." : "Sedekah malam Ramadan belum dibuka. Anda tetap bisa memulai sedekah subuh sekarang."}</span></div>${R0 ? "" : `<a class="btn green block" href="#/saldo">Mulai sedekah subuh</a>`}` : `
+    <form class="card" id="rm_form" novalidate>
+      <label class="f" style="margin-top:0">Pilih malam</label><div class="rm-pola" role="group">${[["ramadan", "30 malam", "Sepanjang Ramadan"], ["ramadan10", "10 malam terakhir", "Malam ke-21 dan seterusnya"]].map(([v, a, b]) => `<button type="button" data-rp="${v}"><b>${a}</b><small>${b}</small></button>`).join("")}</div>
+      <label class="f">Waktu tersalur (WITA)</label><div class="seg" role="group">${[["04:00", "Waktu sahur, 04.00"], ["21:00", "Malam, 21.00"]].map(([v, l]) => `<button type="button" data-rj="${v}">${l}</button>`).join("")}</div>
+      <label class="f">Sedekah setiap malam</label><div class="chips">${[5000, 10000, 20000, 50000, 100000].map((v) => `<button type="button" class="chip" data-rn="${v}">${v / 1000}rb</button>`).join("")}</div>
+      <div class="inp" style="margin-top:8px"><span>Rp</span><input id="rm_nom" inputmode="numeric" aria-label="Nominal lain" value="10.000"></div>
+      <label class="f" for="rm_prog">Program tujuan</label><div class="inp"><select id="rm_prog">${SD_INFO.program.map((c) => `<option value="${c.id}" ${c.id === awal ? "selected" : ""}>${esc(c.judul)}</option>`).join("")}</select></div>
+      <div class="rm-tot" id="rm_tot" aria-live="polite"></div>
+      <label class="f">Sapaan</label><div class="seg" id="sd_sap">${["Bapak", "Ibu", "Kak"].map((x) => `<button type="button" class="${profile.sapaan === x ? "on" : ""}" data-sap="${x}">${x}</button>`).join("")}</div>
+      <label class="f" for="sd_nama">Nama</label><div class="inp"><input id="sd_nama" autocomplete="name" value="${esc(profile.nama)}"></div>
+      <label class="f" for="sd_wa">Nomor WhatsApp</label><div class="inp"><span>+62</span><input id="sd_wa" inputmode="tel" autocomplete="tel" value="${esc(profile.wa)}" placeholder="812xxxxxxx"></div>
+      <label class="f" for="sd_met">Cara bayar</label><div class="inp"><select id="sd_met">${sdOpsiMetode()}</select></div>
+      <label class="sd-cek"><input type="checkbox" id="sd_anon"> <span>Tampilkan nama saya sebagai "Hamba Allah"</span></label>
+      <label class="sd-cek"><input type="checkbox" id="sd_setuju"> <span>Saya menitipkan dana ini kepada WIZ (akad <b>wakalah</b>) untuk disedekahkan sesuai jadwal saya. Saya paham saldo <b>tidak bisa ditarik kembali</b>, tetapi bisa dialihkan ke program infak atau sedekah lain.</span></label>
+      <div class="err" id="sd_err" hidden></div><button class="btn primary block" type="submit" style="margin-top:14px">Bismillah, siapkan sedekah saya</button>
+      <p class="hint" style="margin-bottom:0">Perkiraan 1 Ramadan: ${hariTgl(R0.mulai)}. Bila penetapan pemerintah berbeda, jadwal Anda menyesuaikan sendiri.</p></form>`}
+    <div class="sec"><h2>Kewajiban di bulan Ramadan</h2></div>
+    <a class="linkrow" href="#/zakat" id="rm_fitrah"><span class="ib">${ic("bowl")}</span><span class="tx"><b>Zakat fitrah keluarga</b><span>Hitung untuk seisi rumah sekaligus</span></span>${ic("chev")}</a>
+    <a class="linkrow" href="#/fidyah"><span class="ib o">${ic("calc")}</span><span class="tx"><b>Bayar fidyah</b><span>Hitung dari jumlah hari puasa</span></span>${ic("chev")}</a>`);
+  $("#rm_fitrah").onclick = () => { ZK.tab = "fitrah"; };
+  if (!bisa) return;
+  const total = () => { const n = R0.sisa[S.pola][S.jam], t = S.nom * n; return { n, t, isi: Math.max(t, SD_INFO.min_topup) }; };
+  const gambar = () => {
+    $$("[data-rp]").forEach((b) => { const on = b.dataset.rp === S.pola; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.disabled = !R0.sisa[b.dataset.rp][S.jam]; });
+    $$("[data-rj]").forEach((b) => { const on = b.dataset.rj === S.jam; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    $$("[data-rn]").forEach((b) => b.classList.toggle("on", +b.dataset.rn === S.nom));
+    const { n, t, isi } = total();
+    $("#rm_tot").innerHTML = `<span>${rp(S.nom)} × ${n} malam</span><b>${rp(t)}</b>${isi > t ? `<small>Isi saldo minimal ${rp(isi)}. Kelebihannya tetap menjadi saldo sedekah Anda.</small>` : ""}`;
+  };
+  $$("[data-rp]").forEach((b) => (b.onclick = () => { S.pola = b.dataset.rp; gambar(); }));
+  $$("[data-rj]").forEach((b) => (b.onclick = () => { S.jam = b.dataset.rj; gambar(); }));
+  fmtInput($("#rm_nom")); $("#rm_nom").addEventListener("input", (e) => { S.nom = num(e.target.value); gambar(); });
+  $$("[data-rn]").forEach((b) => (b.onclick = () => { S.nom = +b.dataset.rn; $("#rm_nom").value = S.nom.toLocaleString("id-ID"); gambar(); }));
+  $$("#sd_sap button").forEach((b) => (b.onclick = () => $$("#sd_sap button").forEach((x) => x.classList.toggle("on", x === b))));
+  $("#rm_ke").onclick = () => $("#rm_form").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  $("#rm_form").onsubmit = (e) => { e.preventDefault(); sdDaftar(e.target, { campaign_id: Number($("#rm_prog").value), nominal_sedekah: S.nom, pola: S.pola, hari: [], jam: S.jam, nominal: total().isi }); };
+  gambar();
+});
+
+const FD = { hari: 0, orang: 1 };
+route(/^#\/fidyah$/, async () => {
+  header("Bayar fidyah", "#/"); nav("");
+  const camp = CAMPS.find((c) => c.jenis_dana === "fidyah"), tarif = CFG.fidyah_harian || 0;
+  view(`<section class="hero" style="padding:18px"><small>Kalkulator fidyah</small><h1 style="font-size:22px">Berapa hari puasa yang ditinggalkan?</h1><p style="margin:0">Fidyah disalurkan sebagai makanan untuk fakir miskin, sejumlah hari yang ditinggalkan.</p></section>
+    <div class="card" style="margin-top:12px"><label class="f" for="fd_hari" style="margin-top:0">Jumlah hari</label><div class="inp"><input id="fd_hari" inputmode="numeric" placeholder="0" value="${FD.hari || ""}"><span>hari</span></div>
+      <label class="f" for="fd_nama">Atas nama <small>(opsional)</small></label><div class="inp"><input id="fd_nama" maxlength="60" placeholder="Misalnya nama orang tua Anda"></div>
+      <div class="hint">${rp(tarif)} per hari untuk satu orang.</div></div>
+    <div id="fd_res" aria-live="polite"></div>
+    <div class="info">${ic("info", 20)}<span>Fidyah berlaku bagi yang tidak mampu berpuasa dan tidak bisa menggantinya, misalnya lansia atau orang sakit yang tidak diharapkan sembuh. Untuk ibu hamil, ibu menyusui, atau keadaan lain, <a href="${waLink(waAdmin(), "Assalamu'alaikum, saya ingin konsultasi tentang fidyah.")}" target="_blank" rel="noopener"><b>konsultasikan dulu</b></a>.</span></div>`);
+  const hasil = () => {
+    FD.hari = Math.min(3650, num($("#fd_hari").value)); const z = FD.hari * tarif, min = CFG.min_donasi || 10000;
+    $("#fd_res").innerHTML = z ? `<div class="result ok"><div class="sm">Fidyah ${FD.hari} hari</div><div class="big">${rp(z)}</div>${!camp ? `<p class="sm" style="margin:8px 0 0">Program fidyah belum dibuka. Hubungi admin WIZ.</p>` : z < min ? `<p class="sm" style="margin:8px 0 0">Pembayaran online minimal ${rp(min)}. Untuk jumlah ini, silakan hubungi admin.</p>` : `<button class="btn primary block" style="margin-top:12px" id="fd_bayar">Bayar fidyah</button>`}</div>` : "";
+    $("#fd_bayar")?.addEventListener("click", () => { const n = $("#fd_nama").value.trim(); openDonate(camp.slug, z, { catatan: `Fidyah ${FD.hari} hari × ${rp(tarif)}${n ? ": " + n : ""}` }); });
+  };
+  $("#fd_hari").addEventListener("input", hasil); hasil();
+});
 
 /* ---------- Pundi ---------- */
 route(/^#\/pundi(?:\/([\w-]+))?$/, async (kode) => {
@@ -515,37 +609,90 @@ route(/^#\/ambulans$/, async () => {
 });
 
 /* ---------- Riwayat ---------- */
+const RW_ST = { paid: ["Lunas", "z"], pending: ["Menunggu", "i"], failed: ["Gagal", "i"], expired: ["Kedaluwarsa", "i"], cancelled: ["Dibatalkan", "i"] };
+const rwBaris = (x) => { const [l, k] = RW_ST[x.status] || [x.status, "i"], z = (x.jenis || x.jenis_dana) === "zakat"; return `<a class="hist" href="#/bayar/${esc(x.id)}"><span class="hi" style="background:var(--green-50);color:var(--green-t)">${ic(z ? "scale" : x.ikon || "heart")}</span>
+  <span class="tx"><b>${esc(x.judul || x.campaign?.judul || "Donasi")}</b>${tgl(x.paid_at || x.created_at)}${x.status === "paid" ? "" : ` · <span class="tag ${k}">${l}</span>`}</span><span class="am">${rp(x.total)}</span></a>`; };
+const rwLokal = async (kecuali = new Set()) => (await Promise.all(store.get("riwayat", []).filter((id) => !kecuali.has(id)).slice(-20).reverse().map((id) => api("public/donations/" + id).catch(() => null)))).filter((x) => x && RW_ST[x.status]);
 route(/^#\/riwayat$/, async () => {
-  header("Riwayat donasi"); nav("#/riwayat");
-  const ids = store.get("riwayat", []);
-  if (!ids.length) { view(`<div class="empty"><div class="e">${ic("heart", 32)}</div><b style="color:var(--ink)">Belum ada riwayat</b><p>Zakat, infak, dan setoran pundi Anda akan tercatat di sini.</p><button class="btn primary" onclick="openDonate('infak-terbaik')">Mulai berinfak</button></div>`); return; }
+  header("Donasi Saya", "#/"); nav("#/riwayat");
   view(`<div class="skel" style="height:200px"></div>`);
-  const list = (await Promise.all(ids.slice(-30).reverse().map((id) => api("public/donations/" + id).catch(() => null)))).filter(Boolean);
-  const paid = list.filter((x) => x.status === "paid");
-  const tz = paid.filter((x) => x.jenis_dana === "zakat").reduce((a, b) => a + b.total, 0), ti = paid.filter((x) => x.jenis_dana !== "zakat").reduce((a, b) => a + b.total, 0);
-  const st = { paid: ["Lunas", "z"], pending: ["Menunggu", "i"], failed: ["Gagal", "i"], expired: ["Kedaluwarsa", "i"], cancelled: ["Dibatalkan", "i"] };
-  view(`<div class="stat"><div class="s"><small>Total zakat</small><b>${rp(tz)}</b></div><div class="s"><small>Total infak & sedekah</small><b>${rp(ti)}</b></div></div>
-    ${list.map((x) => `<a class="hist" href="#/bayar/${x.id}"><span class="hi" style="background:var(--green-50);color:var(--green-t)">${ic(x.jenis_dana === "zakat" ? "scale" : "heart")}</span>
-      <span class="tx"><b>${esc(x.campaign.judul)}</b>${tgl(x.paid_at || x.created_at)} · <span class="tag ${st[x.status][1]}">${st[x.status][0]}</span></span><span class="am">${rp(x.total)}</span></a>`).join("")}
-    <div class="hint" style="text-align:center;margin-top:10px">Daftar ini tersimpan di perangkat Anda. Kuitansi juga dikirim ke WhatsApp.</div>`);
+  let me = null; try { me = await api("donatur/saya"); } catch (e) { if (e.status !== 401) throw e; }
+  if (!me) return rwMasuk();
+  const lain = await rwLokal(new Set(me.donasi.map((d) => d.id)));
+  const th = [...new Set(me.tahun.map((t) => t.tahun))]; let pilih = "", penuh = false;
+  const jml = (jenis) => me.tahun.filter((t) => (!pilih || t.tahun === pilih) && (!jenis || t.jenis === jenis)).reduce((a, t) => a + t.total, 0);
+  const wita = (x) => new Date(new Date(String(x.paid_at || x.created_at).replace(" ", "T") + "Z").getTime() + 8 * 3600e3).toISOString();
+  const gambar = () => {
+    const list = me.donasi.filter((d) => !pilih || wita(d).slice(0, 4) === pilih), tampil = penuh ? list : list.slice(0, 15), kali = me.tahun.filter((t) => !pilih || t.tahun === pilih).reduce((a, t) => a + t.n, 0);
+    let bln = "";
+    view(`<section class="hero" style="padding:18px"><small>${esc(`${me.sapaan} ${me.nama}`.trim() || "Donatur WIZ")} · ${esc(me.wa)}</small><p style="margin:8px 0 0">${pilih ? "Titipan Anda tahun " + pilih : "Semua titipan Anda"}</p><h1 style="font-size:30px;margin:0">${rp(jml())}</h1><p style="margin:6px 0 0">${kali ? `Dalam ${kali.toLocaleString("id-ID")} kali kebaikan. Jazakumullahu khairan.` : "Belum ada donasi yang lunas."}</p></section>
+      ${th.length ? `<div class="seg" style="margin:14px 0 10px" role="group" aria-label="Pilih tahun">${["", ...th].map((t) => `<button type="button" data-th="${t}" aria-pressed="${t === pilih}" class="${t === pilih ? "on" : ""}">${t || "Semua"}</button>`).join("")}</div>` : ""}
+      <div class="stat rw3"><div class="s"><small>Zakat</small><b>${rpk(jml("zakat"))}</b></div><div class="s"><small>Infak & sedekah</small><b>${rpk(jml("infak"))}</b></div>${me.tahun.some((t) => t.jenis === "qurban") ? `<div class="s"><small>Qurban</small><b>${rpk(jml("qurban"))}</b></div>` : ""}</div>
+      ${me.saldo ? `<a class="linkrow" href="#/saldo/${esc(me.saldo.token)}"><span class="ib">${ic("wallet")}</span><span class="tx"><b>Saldo sedekah ${rp(me.saldo.saldo)}</b><span>${me.saldo.jadwal ? me.saldo.jadwal + " jadwal aktif" : "Belum ada jadwal aktif"}</span></span>${ic("chev")}</a>` : ""}
+      ${me.qurban.map((q) => `<a class="linkrow" href="#/qurban"><span class="ib o">${ic("heart")}</span><span class="tx"><b>Tabungan qurban ${esc(q.nama)}</b><span>${esc(q.kode)} · ${rp(q.terkumpul)} dari ${rp(q.target)}</span></span>${ic("chev")}</a>`).join("")}
+      ${me.kabar.length ? `<div class="sec"><h2>Kabar titipan Anda</h2></div><div class="hscroll">${me.kabar.map((k) => artCard(k)).join("")}</div>` : ""}
+      <div class="sec"><h2>Riwayat</h2></div>
+      ${tampil.map((d) => { const b = new Date(wita(d)).toLocaleDateString("id-ID", { timeZone: "UTC", month: "long", year: "numeric" }), h = b === bln ? "" : `<div class="rw-bln">${b}</div>`; bln = b; return h + rwBaris(d); }).join("") || `<div class="card"><p style="margin:0;color:var(--muted)">Belum ada donasi pada tahun ini.</p></div>`}
+      ${list.length > tampil.length ? `<button class="btn ghost block" id="rw_semua">Tampilkan semua (${list.length})</button>` : ""}
+      ${lain.length && !pilih ? `<div class="sec"><h2>Dari nomor lain di HP ini</h2></div>${lain.map(rwBaris).join("")}` : ""}
+      ${kontakAdmin(`Assalamu'alaikum admin WIZ ${CFG.cabang}, saya ingin bertanya tentang riwayat donasi saya.`)}
+      <button class="btn plain block" style="margin-top:10px" id="rw_out">${ic("logout", 18)} Keluar dari HP ini</button>`);
+    $$("[data-th]").forEach((b) => (b.onclick = () => { pilih = b.dataset.th; penuh = false; gambar(); }));
+    $("#rw_semua")?.addEventListener("click", () => { const y = scrollY; penuh = true; gambar(); scrollTo(0, y); });
+    $("#rw_out").onclick = async () => { await api("donatur/keluar", { method: "POST" }); toast("Anda sudah keluar"); router(); };
+  };
+  gambar();
 });
+async function rwMasuk() {
+  const lokal = await rwLokal();
+  view(`<div class="card" id="rw_box"></div>${lokal.length ? `<div class="sec"><h2>Riwayat di HP ini</h2></div>${lokal.map(rwBaris).join("")}` : ""}`);
+  let wa = profile.wa || "", hitung = null;
+  const langkah1 = () => {
+    clearInterval(hitung);
+    $("#rw_box").innerHTML = `<h2 style="margin:0 0 4px;font-size:19px">Lihat semua donasi Anda</h2><p class="hint" style="margin:0">Masuk dengan nomor WhatsApp yang biasa Anda pakai berdonasi. Riwayat tetap ada walau Anda berganti HP.</p>
+      <form id="rw_f1" novalidate><label class="f" for="rw_wa">Nomor WhatsApp</label><div class="inp"><span>+62</span><input id="rw_wa" inputmode="tel" autocomplete="tel" value="${esc(wa)}" placeholder="812xxxxxxx"></div><div class="err" id="rw_e" hidden></div><button class="btn primary block" type="submit" style="margin-top:12px">${ic("wa", 20)} Kirim kode ke WhatsApp</button></form>`;
+    $("#rw_f1").onsubmit = (e) => { e.preventDefault(); wa = cleanWA($("#rw_wa").value); sdKirim(e.target.querySelector("button"), $("#rw_e"), "Mengirim…", async () => { await api("donatur/kode", { method: "POST", body: { wa } }); langkah2(); }); };
+  };
+  const langkah2 = () => {
+    $("#rw_box").innerHTML = `<h2 style="margin:0 0 4px;font-size:19px">Masukkan kode</h2><p class="hint" style="margin:0">Bila +62 ${esc(wa)} pernah dipakai berdonasi di WIZ ${esc(CFG.cabang)}, kode 6 angka sedang dikirim ke WhatsApp nomor itu. Berlaku 10 menit.</p>
+      <form id="rw_f2" novalidate><label class="f" for="rw_kode">Kode 6 angka</label><div class="inp"><input id="rw_kode" class="rw-kode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></div><div class="err" id="rw_e" hidden></div><button class="btn primary block" type="submit" style="margin-top:12px">Masuk</button></form>
+      <div class="rw-ulang"><button type="button" id="rw_ulang" disabled></button><button type="button" id="rw_ganti">Ganti nomor</button></div>
+      ${kontakAdmin(`Assalamu'alaikum admin WIZ ${CFG.cabang}, saya tidak menerima kode masuk Donasi Saya.`)}`;
+    $("#rw_kode").focus();
+    let sisa = 60; const u = $("#rw_ulang"), tulis = () => { u.textContent = sisa > 0 ? `Kirim ulang dalam ${sisa} detik` : "Kirim ulang kode"; u.disabled = sisa > 0; }; tulis();
+    clearInterval(hitung); hitung = setInterval(() => { if (!u.isConnected || --sisa < 0) return clearInterval(hitung); tulis(); }, 1000);
+    u.onclick = () => sdKirim(u, $("#rw_e"), "Mengirim…", async () => { await api("donatur/kode", { method: "POST", body: { wa } }); toast("Kode baru diminta"); setTimeout(langkah2, 0); });
+    $("#rw_ganti").onclick = langkah1;
+    $("#rw_f2").onsubmit = (e) => { e.preventDefault(); sdKirim(e.target.querySelector("button"), $("#rw_e"), "Memeriksa…", async () => { await api("donatur/masuk", { method: "POST", body: { wa, kode: $("#rw_kode").value } }); clearInterval(hitung); profile.wa = wa; store.set("profil", profile); router(); }); };
+  };
+  langkah1();
+}
 
 /* ---------- Akun & bantuan ---------- */
 route(/^#\/akun$/, async () => {
-  header("Akun & bantuan"); nav("#/akun");
+  header("Lainnya", "#/"); nav("#/akun");
   const faq = [["Apakah harus membuat akun?", "Tidak. Cukup isi nominal dan nomor WhatsApp (opsional) untuk menerima kuitansi."],
     ["Bagaimana saya tahu donasi sudah diterima?", "Pembayaran otomatis (QRIS, virtual account, e-wallet) terkonfirmasi dalam hitungan detik. Transfer manual diverifikasi admin. Kuitansi dikirim ke WhatsApp Anda."],
     ["Apakah zakat dan infak dipisah?", "Ya. Dana zakat hanya disalurkan kepada 8 golongan penerima (asnaf); infak dan sedekah untuk program sosial dan dakwah."],
     ["Apakah zakat bisa mengurangi pajak?", "Bukti setor zakat dari LAZNAS resmi dapat dipakai sebagai pengurang penghasilan kena pajak sesuai ketentuan. Minta bukti setor resmi lewat admin."]];
-  view(`<div class="card"><b>Profil donatur</b><div class="hint" style="margin:2px 0 4px">Diisi sekali, otomatis terisi saat berdonasi. Tersimpan di perangkat ini.</div>
+  const baris = (href, ikon, judul, ket, o = "") => `<a class="linkrow" href="${href}" ${/^http/.test(href) ? 'target="_blank" rel="noopener"' : ""}><span class="ib ${o}">${ic(ikon)}</span><span class="tx"><b>${judul}</b><span>${ket}</span></span>${ic("chev")}</a>`;
+  view(`<div class="sec" style="margin-top:0"><h2>Zakat & sedekah</h2></div>
+    ${CFG.ramadan ? baris("#/ramadan", "moon", "Sedekah Ramadan", "30 malam atau 10 malam terakhir", "o") : ""}
+    ${baris("#/zakat", "calc", "Kalkulator zakat", "Penghasilan, emas, dagang, panen, fitrah")}
+    ${baris("#/fidyah", "bowl", "Bayar fidyah", "Hitung dari jumlah hari puasa", "o")}
+    ${baris("#/saldo", "wallet", "Sedekah terjadwal", "Tersalur otomatis setiap subuh")}
+    ${baris("#/qurban", "heart", "Tabungan Qurban", "Menabung sampai Idul Adha", "o")}
+    ${baris("#/pundi", "coins", "Pundi Sedekah", "Daftar atau kelola pundi di rumah")}
+    <div class="sec"><h2>Layanan & kabar</h2></div>
+    ${baris("#/ambulans", "ambulance", "Ambulans gratis", "Antar-jemput pasien dhuafa", "o")}
+    ${baris("#/berita", "news", "Laporan penyaluran", "Foto dan cerita titipan yang tersalur")}
+    ${waAdmin() ? baris(waLink(waAdmin(), "Assalamu'alaikum, saya ingin bertanya tentang zakat/donasi WIZ."), "wa", "Chat admin", waTampil(waAdmin()) + " · konsultasi & jemput zakat") : ""}
+    ${baris("#/mitra", "trophy", "Jadi relawan afiliator", "Ajak orang berdonasi dan pantau hasilnya", "o")}
+    <div class="sec"><h2>Isian otomatis</h2></div>
+    <div class="card"><div class="hint" style="margin:0 0 4px">Diisi sekali, otomatis terisi saat berdonasi. Tersimpan di perangkat ini.</div>
       <label class="f" for="ak_nama">Nama</label><div class="inp"><input id="ak_nama" value="${esc(profile.nama)}" placeholder="Nama Anda"></div>
       <label class="f" for="ak_wa">Nomor WhatsApp</label><div class="inp"><span>+62</span><input id="ak_wa" inputmode="tel" value="${esc(profile.wa)}" placeholder="812xxxxxxx"></div>
-      <button class="btn ghost block" style="margin-top:12px" id="ak_save">Simpan profil</button></div>
-    <div class="sec"><h2>Layanan</h2></div>
-    <a class="linkrow" href="#/mitra"><span class="ib o">${ic("trophy")}</span><span class="tx"><b>Jadi relawan afiliator</b><span>Ajak orang berdonasi dan pantau hasilnya</span></span>${ic("chev")}</a>
-    <a class="linkrow" href="#/berita"><span class="ib">${ic("news")}</span><span class="tx"><b>Laporan penyaluran</b><span>Foto dan cerita titipan yang sudah disalurkan</span></span>${ic("chev")}</a>
-    <a class="linkrow" href="#/pundi"><span class="ib o">${ic("coins")}</span><span class="tx"><b>Pundi Sedekah</b><span>Daftar atau kelola pundi di rumah</span></span>${ic("chev")}</a>
-    <a class="linkrow" href="${waLink(CFG.wa_admin, "Assalamu'alaikum, saya ingin bertanya tentang zakat/donasi WIZ.")}" target="_blank" rel="noopener"><span class="ib">${ic("wa")}</span><span class="tx"><b>Chat admin</b><span>${fmtWA(CFG.wa_admin)} · konsultasi & jemput zakat</span></span>${ic("chev")}</a>
+      <button class="btn ghost block" style="margin-top:12px" id="ak_save">Simpan</button></div>
     <div class="sec"><h2>Pertanyaan umum</h2></div>
     <div style="display:grid;gap:8px">${faq.map(([q, a]) => `<details class="card"><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>`);
   $("#ak_save").onclick = () => { profile.nama = $("#ak_nama").value.trim(); profile.wa = cleanWA($("#ak_wa").value); store.set("profil", profile); toast("Profil disimpan"); };
@@ -573,6 +720,9 @@ route(/^#\/mitra$/, async () => {
     <div class="linkrow"><span class="ib">${ic("wallet")}</span><span class="tx"><b>Sedekah Terjadwal</b><span>Komisi tercatat setiap kali sedekah tersalur</span></span>
       <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan sedekah terjadwal" onclick="copy('${origin}/saldo?ref=${me.me.kode}','Tautan sedekah terjadwal')">${ic("copy", 18)}</button>
       <a class="btn green" style="padding:8px 10px" aria-label="Bagikan tautan sedekah terjadwal ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", sdAjakan(`${origin}/saldo?ref=${me.me.kode}`))}">${ic("wa", 18)}</a></div>
+    ${CFG.ramadan ? `<div class="linkrow"><span class="ib o">${ic("moon")}</span><span class="tx"><b>Sedekah Ramadan</b><span>Komisi tercatat setiap malam sedekah tersalur</span></span>
+      <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan sedekah Ramadan" onclick="copy('${origin}/ramadan?ref=${me.me.kode}','Tautan sedekah Ramadan')">${ic("copy", 18)}</button>
+      <a class="btn green" style="padding:8px 10px" aria-label="Bagikan sedekah Ramadan ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", rmAjakan(`${origin}/ramadan?ref=${me.me.kode}`))}">${ic("wa", 18)}</a></div>` : ""}
     <div class="linkrow"><span class="ib">${ic("calc")}</span><span class="tx"><b>Kalkulator Zakat</b><span>Zakat yang ditunaikan lewat tautan ini tercatat atas nama Anda</span></span>
       <button class="btn ghost" style="padding:8px 10px" aria-label="Salin tautan kalkulator zakat" onclick="copy('${origin}/zakat?ref=${me.me.kode}','Tautan kalkulator zakat')">${ic("copy", 18)}</button>
       <a class="btn green" style="padding:8px 10px" aria-label="Bagikan kalkulator zakat ke WhatsApp" target="_blank" rel="noopener" href="${waLink("", zkAjakan(`${origin}/zakat?ref=${me.me.kode}`))}">${ic("wa", 18)}</a></div>
@@ -906,6 +1056,7 @@ ${u}`;
 const sdInfo = async () => (SD_INFO = await api("public/saldo"));
 const sdMetode = () => [...(CFG.gateway ? [["gateway", "Bayar otomatis (QRIS, VA, e-wallet)"]] : []), ...((CFG.rekening || []).length ? [["transfer", "Transfer bank"]] : []), ...(CFG.qris ? [["qris", "QRIS cabang"]] : [])];
 const sdOpsiMetode = () => sdMetode().map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+const sdOpsiJam = (pola, jam) => (/^ramadan/.test(pola || "") ? ["04:00", "21:00"] : SD_JAM).map((x) => `<option ${x === (jam || "04:30") ? "selected" : ""}>${x}</option>`).join("");
 // Isian jadwal, dipakai saat mendaftar, menambah, dan mengubah
 function sdJadwalForm(j = {}) {
   const hari = String(j.hari || "").split(",").filter(Boolean).map(Number), awal = j.campaign_id || (SD_INFO.program.find((c) => c.slug === "sedekah-subuh") || SD_INFO.program[0])?.id;
@@ -913,14 +1064,14 @@ function sdJadwalForm(j = {}) {
   return `<label class="f" for="sd_prog">Program tujuan</label><div class="inp"><select id="sd_prog">${ada ? "" : `<option value="">Pilih program</option>`}${SD_INFO.program.map((c) => `<option value="${c.id}" ${c.id === awal ? "selected" : ""}>${esc(c.judul)}</option>`).join("")}</select></div>
     <label class="f" for="sd_nom">Nominal setiap sedekah</label><div class="inp"><span>Rp</span><input id="sd_nom" inputmode="numeric" value="${(j.nominal || 1000).toLocaleString("id-ID")}"></div>
     <div class="hint">Minimal ${rp(SD_INFO.min_sedekah)}.</div>
-    <label class="f">Jadwal</label><div class="seg" id="sd_pola"><button type="button" data-pola="harian" class="${j.pola === "mingguan" ? "" : "on"}">Setiap hari</button><button type="button" data-pola="mingguan" class="${j.pola === "mingguan" ? "on" : ""}">Hari tertentu</button></div>
+    <label class="f">Jadwal</label><div class="seg" id="sd_pola"><button type="button" data-pola="harian" class="${(j.pola || "harian") === "harian" ? "on" : ""}">Setiap hari</button><button type="button" data-pola="mingguan" class="${j.pola === "mingguan" ? "on" : ""}">Hari tertentu</button>${SD_INFO.ramadan ? `<button type="button" data-pola="ramadan" class="${j.pola === "ramadan" ? "on" : ""}">30 malam Ramadan</button><button type="button" data-pola="ramadan10" class="${j.pola === "ramadan10" ? "on" : ""}">10 malam terakhir</button>` : ""}</div>
     <div class="seg sd-hari" id="sd_hari" ${j.pola === "mingguan" ? "" : "hidden"}>${[1, 2, 3, 4, 5, 6, 7].map((h) => `<button type="button" data-h="${h}" aria-pressed="${hari.includes(h)}" class="${hari.includes(h) ? "on" : ""}">${SD_HARI[h]}</button>`).join("")}</div>
-    <label class="f" for="sd_jam">Jam penyaluran (WITA)</label><div class="inp"><select id="sd_jam">${SD_JAM.map((x) => `<option ${x === (j.jam || "04:30") ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+    <label class="f" for="sd_jam">Jam penyaluran (WITA)</label><div class="inp"><select id="sd_jam">${sdOpsiJam(j.pola, j.jam)}</select></div>
     <div class="hint">Diproses pada jam ini atau beberapa menit sesudahnya.</div>`;
 }
 function sdJadwalBind() {
   fmtInput($("#sd_nom"));
-  $$("#sd_pola button").forEach((b) => (b.onclick = () => { $$("#sd_pola button").forEach((x) => x.classList.toggle("on", x === b)); $("#sd_hari").hidden = b.dataset.pola !== "mingguan"; }));
+  $$("#sd_pola button").forEach((b) => (b.onclick = () => { $$("#sd_pola button").forEach((x) => x.classList.toggle("on", x === b)); $("#sd_hari").hidden = b.dataset.pola !== "mingguan"; $("#sd_jam").innerHTML = sdOpsiJam(b.dataset.pola, $("#sd_jam").value); }));
   $$("#sd_hari button").forEach((b) => (b.onclick = () => b.setAttribute("aria-pressed", b.classList.toggle("on"))));
 }
 const sdJadwalBaca = () => ({ campaign_id: Number($("#sd_prog").value), nominal_sedekah: num($("#sd_nom").value), pola: $("#sd_pola .on").dataset.pola, hari: $$("#sd_hari .on").map((b) => Number(b.dataset.h)), jam: $("#sd_jam").value });
@@ -992,8 +1143,13 @@ route(/^#\/saldo$/, async () => {
   $$("#sd_sap button").forEach((b) => (b.onclick = () => $$("#sd_sap button").forEach((x) => x.classList.toggle("on", x === b))));
   $("#sd_form").onsubmit = (e) => {
     e.preventDefault();
-    sdKirim(e.target.querySelector("button[type=submit]"), $("#sd_err"), "Menyiapkan…", async () => {
-      const b = { ...sdJadwalBaca(), nominal: num($("#sd_top").value), nama: $("#sd_nama").value.trim(), sapaan: $("#sd_sap .on")?.dataset.sap || "", wa: $("#sd_wa").value, metode: $("#sd_met").value, anonim: $("#sd_anon").checked, setuju: $("#sd_setuju").checked, ref: refNow() };
+    sdDaftar(e.target, { ...sdJadwalBaca(), nominal: num($("#sd_top").value) });
+  };
+});
+// Pendaftaran saldo, dipakai halaman sedekah terjadwal dan sedekah Ramadan
+function sdDaftar(form, isian) {
+    return sdKirim(form.querySelector("button[type=submit]"), $("#sd_err"), "Menyiapkan…", async () => {
+      const b = { ...isian, nama: $("#sd_nama").value.trim(), sapaan: $("#sd_sap .on")?.dataset.sap || "", wa: $("#sd_wa").value, metode: $("#sd_met").value, anonim: $("#sd_anon").checked, setuju: $("#sd_setuju").checked, ref: refNow() };
       const r = await api("public/saldo/daftar", { method: "POST", body: b });
       Object.assign(profile, { nama: b.nama, sapaan: b.sapaan || profile.sapaan, wa: cleanWA(b.wa) }); store.set("profil", profile);
       if (r.sudah) { view(`<div class="success"><div class="ck">${ic("wa", 36)}</div><h2>Nomor ini sudah terdaftar</h2><p>Kami mengirim tautan saldo ke WhatsApp Anda. Buka tautan itu untuk top up atau mengatur jadwal.</p></div><a class="btn ghost block" href="#/">Kembali ke beranda</a>`); window.scrollTo(0, 0); return; }
@@ -1002,30 +1158,33 @@ route(/^#\/saldo$/, async () => {
       if (r.topup?.payment_url) { location.href = r.topup.payment_url; return; }
       location.hash = `#/saldo/${r.token}${r.topup ? "/topup/" + r.topup.id : ""}`;
     });
-  };
-});
+}
 
-const SD_ST = { aktif: ["Aktif", "z"], tunggu: ["Menunggu saldo", "i"], jeda: ["Dijeda", "i"] };
+const SD_ST = { selesai: ["Selesai", "z"], aktif: ["Aktif", "z"], tunggu: ["Menunggu saldo", "i"], jeda: ["Dijeda", "i"] };
+// Kisi malam Ramadan: malam yang sudah tersalur diberi tanda
+const rmKisi = (m) => { const isi = new Set(m.isi), n = m.hari - m.awal + 1; return `<div class="rm-kisi" role="img" aria-label="${isi.size} dari ${n} malam sudah tersalur">${Array.from({ length: n }, (_, i) => `<i class="${isi.has(i + m.awal) ? "on" : ""}">${i + m.awal}</i>`).join("")}</div><small>${isi.size} dari ${n} malam sudah tersalur</small>`; };
 const SD_TOP = { pending: "Menunggu", paid: "Masuk", expired: "Kedaluwarsa", failed: "Gagal", cancelled: "Dibatalkan" };
 route(/^#\/saldo\/([A-Z0-9]{24})(?:\?.*)?$/, async (token) => {
   header("Saldo Sedekah", "#/"); nav("");
   const base = "public/saldo/" + token;
   const [d] = await Promise.all([api(base), sdInfo()]);
   store.set("saldo_token", token);
-  const muat = () => router(), tunggu = d.topup.find((t) => t.status === "pending"), kecil = Math.min(...d.jadwal.filter((j) => j.status !== "jeda").map((j) => j.nominal));
+  const muat = () => router(), tunggu = d.topup.find((t) => t.status === "pending"), kecil = Math.min(...d.jadwal.filter((j) => !["jeda", "selesai"].includes(j.status)).map((j) => j.nominal));
   const kurang = d.saldo > 0 && d.saldo < kecil && kecil < Infinity;
   view(`<section class="hero" style="padding:18px"><small>Assalamu'alaikum, ${esc(`${d.sapaan || ""} ${d.nama}`.trim())}</small><p style="margin:6px 0 0">Saldo sedekah</p><h1 style="font-size:32px;margin:0">${rp(d.saldo)}</h1>
       <p style="margin:6px 0 0">${d.kali ? `Sudah tersalur ${rp(d.tersalur)} dalam ${d.kali} kali sedekah.` : "Belum ada sedekah yang tersalur."}</p></section>
     ${tunggu ? `<a class="linkrow" style="margin-top:12px" href="#/saldo/${token}/topup/${esc(tunggu.id)}"><span class="ib o">${ic("clock")}</span><span class="tx"><b>Top up ${rp(tunggu.total)} ${tunggu.ada_bukti || tunggu.ada_klaim ? "sedang diperiksa admin" : "menunggu pembayaran"}</b><span>Ketuk untuk melihat</span></span>${ic("chev")}</a>` : ""}
     ${kurang ? `<div class="info">${ic("info", 20)}<span>Sisa saldo belum cukup untuk sedekah berikutnya (${rp(kecil)}). Anda bisa top up atau menyalurkan semua sisanya sekarang.</span></div>` : ""}
+    ${d.ramadan_butuh > d.saldo && !tunggu ? `<div class="info">${ic("moon", 20)}<span>Sedekah Ramadan Anda memerlukan ${rp(d.ramadan_butuh)}. Top up <b>${rp(d.ramadan_butuh - d.saldo)}</b> lagi agar cukup sampai malam terakhir.</span></div>` : ""}
     ${!d.saldo && !tunggu ? `<div class="info">${ic("info", 20)}<span>Saldo kosong. Jadwal berjalan lagi setelah Anda top up.</span></div>` : ""}
     <div style="display:grid;gap:8px;margin-top:12px">
       ${tunggu ? "" : d.boleh_topup ? `<button class="btn primary block" id="sd_topup">${ic("wallet", 20)} Top up saldo</button>` : `<div class="hint" style="margin:0">Top up dibuka lagi setelah sisa saldo ${rp(d.batas_topup)} atau kurang (25% dari setoran terakhir).</div>`}
       ${d.saldo > 0 ? `<button class="btn ghost block" id="sd_salur">${ic("heart", 20)} Salurkan semua saldo sekarang</button>` : ""}</div>
-    <div class="sec"><h2>Jadwal sedekah</h2>${d.jadwal.length < SD_INFO.maks_jadwal ? `<a href="#" id="sd_tambah">Tambah jadwal</a>` : ""}</div>
+    <div class="sec"><h2>Jadwal sedekah</h2>${d.jadwal.filter((j) => j.status !== "selesai").length < SD_INFO.maks_jadwal ? `<a href="#" id="sd_tambah">Tambah jadwal</a>` : ""}</div>
     ${d.jadwal.map((j) => { const [l, c] = SD_ST[j.status] || [j.status, "i"]; return `<div class="card sd-j"><div class="sd-jh"><b>${rp(j.nominal)}</b><span class="tag ${c}">${l}</span></div><div>${esc(j.program || "Program dihapus")}</div><small>${esc(j.teks[0].toUpperCase() + j.teks.slice(1))}</small>
-      ${j.program_aktif ? "" : `<div class="err">Program ini sudah ditutup. Ubah jadwal dan pilih program lain.</div>`}
-      <div class="sd-ja"><button class="btn ghost" data-ubah="${j.id}">Ubah</button>${j.status === "jeda" ? (j.program_aktif ? `<button class="btn ghost" data-aksi="lanjut" data-id="${j.id}">Lanjutkan</button>` : "") : `<button class="btn ghost" data-aksi="jeda" data-id="${j.id}">Jeda</button>`}<button class="btn ghost" data-hapus="${j.id}" style="color:var(--danger)">Hapus</button></div></div>`; }).join("") || `<div class="card"><p style="margin:0;color:var(--muted)">Belum ada jadwal. Tambahkan agar saldo tersalur otomatis.</p></div>`}
+      ${j.malam ? rmKisi(j.malam) : ""}
+      ${j.program_aktif || j.status === "selesai" ? "" : `<div class="err">Program ini sudah ditutup. Ubah jadwal dan pilih program lain.</div>`}
+      <div class="sd-ja">${j.status === "selesai" ? "" : `<button class="btn ghost" data-ubah="${j.id}">Ubah</button>`}${j.status === "selesai" ? "" : j.status === "jeda" ? (j.program_aktif ? `<button class="btn ghost" data-aksi="lanjut" data-id="${j.id}">Lanjutkan</button>` : "") : `<button class="btn ghost" data-aksi="jeda" data-id="${j.id}">Jeda</button>`}<button class="btn ghost" data-hapus="${j.id}" style="color:var(--danger)">Hapus</button></div></div>`; }).join("") || `<div class="card"><p style="margin:0;color:var(--muted)">Belum ada jadwal. Tambahkan agar saldo tersalur otomatis.</p></div>`}
     <div class="sec"><h2>Riwayat</h2></div><div class="card">${d.mutasi.map((m) => { const isi = `<span class="tx"><b>${esc(m.jenis === "topup" ? "Top up" : m.jenis === "sedekah" ? m.program || "Sedekah" : m.jenis === "kembali" ? "Dana kembali ke saldo" : "Koreksi admin")}</b><small>${tgl(m.created_at, { dateStyle: "medium", timeStyle: "short" })}</small></span><b class="${m.jumlah > 0 ? "sd-plus" : ""}">${m.jumlah > 0 ? "+" : "−"}${rp(Math.abs(m.jumlah))}</b>`;
       return m.donasi_id && m.program ? `<a class="sd-m" href="#/kuitansi/${esc(m.donasi_id)}">${isi}</a>` : `<div class="sd-m">${isi}</div>`; }).join("") || `<p style="margin:0;color:var(--muted)">Belum ada transaksi.</p>`}</div>
     ${d.topup.some((t) => t.status !== "paid") ? `<details class="card" style="margin-top:12px"><summary>Semua top up</summary>${d.topup.map((t) => `<a class="sd-m" href="#/saldo/${token}/topup/${esc(t.id)}"><span class="tx"><b>${SD_TOP[t.status] || t.status}</b><small>${tgl(t.created_at)}</small></span><b>${rp(t.total)}</b></a>`).join("")}</details>` : ""}
@@ -1037,7 +1196,7 @@ route(/^#\/saldo\/([A-Z0-9]{24})(?:\?.*)?$/, async (token) => {
   const ganti = (id, k, v) => ($(id).onclick = async () => { try { await api(base, { method: "PUT", body: { [k]: !v } }); toast("Pengaturan disimpan"); muat(); } catch (e) { toast(e.message); } });
   ganti("#sd_nw", "notif_wa", d.notif_wa); ganti("#sd_an", "anonim", d.anonim);
   $("#sd_topup")?.addEventListener("click", () => {
-    const m = sdMetode(), awal = Math.max(d.topup.find((t) => t.status === "paid")?.nominal || 30000, SD_INFO.min_topup);
+    const m = sdMetode(), awal = d.ramadan_butuh > d.saldo ? Math.max(d.ramadan_butuh - d.saldo, SD_INFO.min_topup) : Math.max(d.topup.find((t) => t.status === "paid")?.nominal || 30000, SD_INFO.min_topup);
     if (!m.length) return toast("Metode pembayaran belum diatur admin.");
     sdSheet("Top up saldo", `<label class="f" for="tp_nom">Nominal</label><div class="inp"><span>Rp</span><input id="tp_nom" inputmode="numeric" value="${awal.toLocaleString("id-ID")}"></div><div class="hint">Minimal ${rp(Math.max(SD_INFO.min_topup, kecil < Infinity ? kecil : 0))}. Saldo tidak bisa ditarik kembali.</div>
       <label class="f" for="tp_met">Cara bayar</label><div class="inp"><select id="tp_met">${sdOpsiMetode()}</select></div>`, `<button class="btn primary block" id="tp_ok">Lanjut ke pembayaran</button>`);
@@ -1174,6 +1333,7 @@ function receipt(d) {
     <div class="rr"><span>No. transaksi</span><b>${esc(d.id)}</b></div>
     <div class="rr"><span>Jenis dana</span><b><span class="tag ${d.jenis_dana === "zakat" ? "z" : "i"}">${esc(d.jenis_dana.toUpperCase())}</span></b></div>
     <div class="rr"><span>Program</span><b>${esc(d.campaign.judul)}</b></div>
+    ${d.rincian ? `<div class="rr"><span>Rincian</span><b>${esc(d.rincian)}</b></div>` : ""}
     <div class="rr"><span>Atas nama</span><b>${d.anonim || !d.nama ? "Hamba Allah" : esc((d.sapaan || "") + " " + d.nama)}</b></div>
     <div class="rr"><span>Nominal</span><b>${rp(d.total)}</b></div>
     <div class="rr"><span>Metode</span><b>${{ gateway: "Pembayaran otomatis", transfer: "Transfer bank", qris: "QRIS", tunai: "Tunai", kotak: "Kotak amal", pundi: "Pundi", saldo: "Saldo sedekah" }[d.metode] || esc(d.metode)}</b></div>
@@ -1190,7 +1350,10 @@ function openDonate(slug, nominal = null, extra = {}) {
   if (!c) { toast("Program belum dimuat. Coba lagi."); return; }
   const zak = c.jenis_dana === "zakat";
   D = { step: 1, c, nominal: nominal || (zak ? 0 : 50000), sapaan: profile.sapaan, nama: profile.nama, wa: profile.wa, anonim: false, doa: "",
-    metode: CFG.gateway ? "gateway" : (CFG.rekening || []).length ? "transfer" : "qris", pundi: extra.pundi || "" };
+    metode: CFG.gateway ? "gateway" : (CFG.rekening || []).length ? "transfer" : "qris", pundi: extra.pundi || "",
+    // Rincian hitungan (fitrah/fidyah) hanya ikut bila nominal dan programnya tidak diubah
+    rinci: extra.catatan ? { teks: extra.catatan, nominal, slug: c.slug } : null };
+  if (extra.catatan) D.step = 2;
   $("#sheetBg").hidden = false; document.body.style.overflow = "hidden"; drawSheet();
 }
 function closeSheet() { $("#sheetBg").hidden = true; document.body.style.overflow = ""; }
@@ -1201,9 +1364,10 @@ function sheetHead(title) {
     <h3 id="sheetTitle">${title}</h3><button class="x" aria-label="Tutup" onclick="closeSheet()">${ic("x", 18)}</button></div>
     <div class="steps">${[1, 2].map((i) => `<i class="${i <= D.step ? "on" : ""}"></i>`).join("")}</div></div>`;
 }
+const rinciAktif = () => (D.rinci && D.rinci.nominal === D.nominal && D.rinci.slug === D.c.slug ? D.rinci.teks : "");
 function pill() {
   const [fg, bg] = kc(D.c);
-  return `<div class="prog-pill"><span class="pi" style="background:${bg};color:${fg}">${ic(D.c.ikon, 20)}</span><div>${D.c.jenis_dana === "zakat" ? "Zakat untuk" : "Berdonasi untuk"}<b>${esc(D.c.judul)}</b></div>${D.step === 1 && !D.pundi ? `<button onclick="pickProg()">Ganti</button>` : ""}</div>`;
+  return `<div class="prog-pill"><span class="pi" style="background:${bg};color:${fg}">${ic(D.c.ikon, 20)}</span><div>${D.c.jenis_dana === "zakat" ? "Zakat untuk" : D.c.jenis_dana === "fidyah" ? "Membayar" : "Berdonasi untuk"}<b>${esc(D.c.judul)}</b>${rinciAktif() ? `<small>${esc(rinciAktif())}</small>` : ""}</div>${D.step === 1 && !D.pundi ? `<button onclick="pickProg()">Ganti</button>` : ""}</div>`;
 }
 function pickProg() {
   $("#sheet").innerHTML = sheetHead("Pilih program") + `<div class="sheet-b" style="padding-top:12px">${CAMPS.map((c) => { const [fg, bg] = kc(c); return `<button class="prog" data-s="${c.slug}">
@@ -1214,12 +1378,13 @@ function drawSheet() {
   const s = $("#sheet"), zak = D.c.jenis_dana === "zakat", min = CFG.min_donasi || 10000;
   if (D.step === 1) {
     const presets = zak ? [100000, 250000, 500000, 1000000, 2500000, 5000000] : [10000, 25000, 50000, 100000, 250000, 500000], pop = zak ? 500000 : 50000;
-    s.innerHTML = sheetHead(zak ? "Tunaikan zakat" : "Infak & sedekah") + `<div class="sheet-b">${pill()}
+    s.innerHTML = sheetHead(zak ? "Tunaikan zakat" : D.c.jenis_dana === "fidyah" ? "Bayar fidyah" : "Infak & sedekah") + `<div class="sheet-b">${pill()}
       <label class="f">Pilih nominal</label>
       <div class="chips">${presets.map((v) => `<button class="chip ${D.nominal === v ? "on" : ""}" data-v="${v}">${v >= 1e6 ? (v / 1e6).toLocaleString("id-ID") + "jt" : v / 1000 + "rb"}${v === pop ? '<span class="pop">sering dipilih</span>' : ""}</button>`).join("")}</div>
       <label class="f" for="d_nom">Atau masukkan nominal lain</label>
       <div class="inp"><span>Rp</span><input id="d_nom" inputmode="numeric" value="${D.nominal ? D.nominal.toLocaleString("id-ID") : ""}" placeholder="Minimal ${min.toLocaleString("id-ID")}"></div>
       <div class="err" id="d_err" hidden>Minimal donasi ${rp(min)}.</div>
+      ${D.c.jenis_dana === "fidyah" ? `<a class="btn ghost block" style="margin-top:12px" href="#/fidyah" onclick="closeSheet()">${ic("calc", 18)} Hitung dari jumlah hari</a>` : ""}
       ${zak ? `<a class="btn ghost block" style="margin-top:12px" href="#/zakat" onclick="closeSheet()">${ic("calc", 18)} Belum tahu jumlahnya? Hitung dulu</a>` : ""}
       </div><div class="sheet-f"><div class="sumbar"><span>Total</span><b id="d_tot">${rp(D.nominal)}</b></div><button class="btn primary block" id="d_next">Lanjutkan</button></div>`;
     const inp = $("#d_nom"); fmtInput(inp);
@@ -1258,7 +1423,7 @@ function drawSheet() {
     const btn = $("#d_pay"); btn.disabled = true; btn.textContent = "Memproses…";
     try {
       const r = await api("public/donations", { method: "POST", body: { campaign: D.c.slug, nominal: D.nominal, sapaan: D.sapaan, nama: D.anonim ? "" : D.nama, wa: D.wa, anonim: D.anonim, doa: D.doa,
-        metode: D.metode, ref: refNow(), kotak_kode: kotakNow?.kode || "", pundi_kode: D.pundi } });
+        metode: D.metode, ref: refNow(), kotak_kode: kotakNow?.kode || "", pundi_kode: D.pundi, catatan: rinciAktif() } });
       profile.sapaan = D.sapaan; if (!D.anonim && D.nama) profile.nama = D.nama; if (D.wa) profile.wa = D.wa; store.set("profil", profile);
       const ids = store.get("riwayat", []); ids.push(r.id); store.set("riwayat", ids.slice(-100));
       closeSheet();

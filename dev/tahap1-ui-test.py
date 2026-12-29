@@ -1,0 +1,42 @@
+# Uji tampilan Donasi Saya, Ramadan, fidyah, fitrah, dan menu (Playwright). Server MOCK=1 dan api-test sudah dijalankan.
+from playwright.sync_api import sync_playwright
+import re, sys, json, os
+H = "http://localhost:8788"; S = os.environ.get("SHOT", ""); gagal = []
+def ok(c, m): print(("✓ " if c else "✗ ") + m); c or gagal.append(m)
+with sync_playwright() as p:
+    b = p.chromium.launch(); cx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block"); g = cx.new_page()
+    err = []; g.on("pageerror", lambda e: err.append(str(e)))
+    adm = b.new_context(viewport={"width": 1280, "height": 900}, service_workers="block"); a = adm.new_page(); a.on("pageerror", lambda e: err.append("admin " + str(e)))
+    q = adm.request; q.post(H + "/api/admin/login", data={"email": "admin@wiz.id", "password": "rahasia123"})
+    q.put(H + "/api/admin/settings", data={"fonnte_token": "tok", "notif_donatur": True, "rekening": [{"bank": "BSI", "no": "7123", "an": "Wahdah Inspirasi Zakat"}], "min_donasi": 25000, "saldo_aktif": True, "ramadan_aktif": True, "ramadan_mulai": "2027-02-08", "ramadan_lebaran": "2027-03-10"})
+    camps = cx.request.get(H + "/api/public/campaigns").json(); infak = [c for c in camps if c["jenis_dana"] == "infak"]; zk = next(c for c in camps if c["slug"] == "zakat-maal")
+    WA = "81355" + str(os.getpid()).zfill(7)[-7:]
+    for c, n in ((infak[0], 150000), (infak[1], 50000), (zk, 500000)): q.post(H + "/api/admin/donations", data={"campaign_id": c["id"], "nominal": n, "metode": "tunai", "nama": "Nurhayati Lapasere", "sapaan": "Ibu", "wa": "0" + WA})
+    q.post(H + "/api/admin/articles", data={"judul": "Dua puluh lansia di Kayamanya menerima sembako", "campaign_id": infak[0]["id"], "lokasi": "Kayamanya, Poso", "status": "terbit", "penerima": 20, "blocks": [{"t": "p", "text": "Alhamdulillah, paket sembako sudah diterima."}]})
+    shot = lambda n, full=True: S and g.screenshot(path=f"{S}/{n}.png", full_page=full)
+    lebar = lambda: g.evaluate("document.documentElement.scrollWidth") == 390
+    g.goto(H + "/"); g.wait_for_selector(".quick"); ok([x.strip() for x in g.inner_text("nav.bottom").split("\n") if x.strip()] == ["Beranda", "Program", "Donasi", "Donasi Saya", "Lainnya"], "menu bawah baru"); ok("menuju Ramadan" in g.inner_text(".rm-kartu"), "kartu Ramadan di beranda"); shot("u-beranda", False)
+    g.click("nav.bottom >> text=Lainnya"); g.wait_for_selector("#ak_save"); ok(lebar() and "Fidyah" in g.inner_text("#view").title(), "halaman Lainnya"); shot("u-lainnya")
+    g.click("nav.bottom >> text=Donasi Saya"); g.wait_for_selector("#rw_wa"); shot("u-masuk", False)
+    g.fill("#rw_wa", WA); g.click("#rw_f1 button"); g.wait_for_selector("#rw_kode"); g.wait_for_timeout(300); shot("u-kode", False)
+    m = [x for x in cx.request.get(H + "/__sent").json() if x["t"] == "62" + WA and "Kode masuk" in x["m"]][-1]["m"]; k = re.search(r"\*(\d{6})\*", m).group(1)
+    g.fill("#rw_kode", "000000"); g.click("#rw_f2 button[type=submit]"); g.wait_for_selector("#rw_e:not([hidden])"); ok("Kode salah" in g.inner_text("#rw_e"), "kode salah: pesan jelas")
+    g.fill("#rw_kode", k); g.click("#rw_f2 button[type=submit]"); g.wait_for_selector(".rw3"); t = g.inner_text("#view")
+    ok("Rp700.000" in t and "nurhayati" in t.lower() and "lansia di Kayamanya" in t and lebar(), "Donasi Saya: total, nama, dan kabar program"); shot("u-saya")
+    g.click('[data-th]:nth-child(2)'); ok("tahun 20" in g.inner_text(".hero"), "saring per tahun"); g.reload(); g.wait_for_selector(".rw3"); ok(True, "tetap masuk setelah dimuat ulang")
+    g.goto(H + "/ramadan?ref=0001"); g.wait_for_selector("#rm_form"); ok(g.url.endswith("/ramadan?ref=0001") and "Rp300.000" in g.inner_text("#rm_tot"), "halaman /ramadan: Rp10.000 × 30 = Rp300.000"); shot("u-ramadan")
+    g.click('[data-rp=ramadan10]'); g.click('[data-rn="5000"]'); x = g.inner_text("#rm_tot"); ok("Rp50.000" in x and "10 malam" in x and "minimal" not in x, "10 malam × Rp5.000"); g.fill("#rm_nom", "1000"); ok("minimal Rp25.000" in g.inner_text("#rm_tot"), "di bawah minimal: dijelaskan"); g.fill("#rm_nom", "20000"); g.click('[data-rp=ramadan]')
+    g.fill("#sd_nama", "Nurhayati"); g.fill("#sd_wa", WA); g.click("#rm_form button[type=submit]"); g.wait_for_selector("#sd_err:not([hidden])"); ok("wakalah" in g.inner_text("#sd_err"), "akad wajib dicentang")
+    g.check("#sd_setuju"); g.select_option("#sd_met", "transfer"); g.click("#rm_form button[type=submit]"); g.wait_for_selector(".statusbox"); ok("Rp600." in g.inner_text(".statusbox"), "lanjut ke pembayaran Rp600.000 + kode unik")
+    tok = re.search(r"saldo/([A-Z0-9]{24})", g.url).group(1); d = cx.request.get(H + "/api/public/saldo/" + tok).json(); q.post(H + f"/api/admin/saldo/topup/{d['topup'][0]['id']}/lunas", data={})
+    cx.request.post(H + "/__sql", data=json.dumps({"sql": "UPDATE saldo_jadwal SET mulai_tgl='2026-12-01' WHERE akun_id=(SELECT id FROM saldo_akun WHERE token=?)", "args": [tok]}))
+    for i in range(8, 20): cx.request.post(H + "/__saldo", data=json.dumps({"tgl": f"2027-02-{i:02d}", "besok": f"2027-02-{i+1:02d}", "jam": "04:00", "hari": 1}))
+    g.goto(H + f"/#/saldo/{tok}"); g.reload(); g.wait_for_selector(".rm-kisi"); ok(g.locator(".rm-kisi .on").count() == 12 and "12 dari 30" in g.inner_text(".sd-j") and lebar(), "kisi 30 malam: 12 tersalur"); shot("u-kisi")
+    g.click("#sd_tambah"); g.click("[data-pola=ramadan10]"); ok(g.locator("#sd_jam option").all_inner_texts() == ["04:00", "21:00"], "tambah jadwal: pilihan malam Ramadan"); g.click("[data-pola=harian]"); ok(g.locator("#sd_jam option").count() == 96, "kembali ke harian: semua jam"); g.keyboard.press("Escape")
+    g.goto(H + "/#/fidyah"); g.wait_for_selector("#fd_hari"); g.fill("#fd_hari", "6"); g.fill("#fd_nama", "Ibu Salma"); ok("Rp390.000" in g.inner_text("#fd_res"), "fidyah 6 hari = Rp390.000"); shot("u-fidyah", False); g.click("#fd_bayar"); g.wait_for_selector("#d_pay"); g.click("[data-m=transfer]"); ok("Fidyah 6 hari" in g.inner_text(".prog-pill") and "Ibu Salma" in g.inner_text(".prog-pill"), "rincian fidyah di lembar bayar"); g.click("#d_pay"); g.wait_for_selector(".statusbox"); ok("Rp390." in g.inner_text(".statusbox"), "fidyah dicatat")
+    g.goto(H + "/#/ramadan"); g.wait_for_selector("#rm_fitrah"); g.click("#rm_fitrah"); g.wait_for_selector("#z_jiwa"); g.fill("#z_jiwa", "4"); g.wait_for_timeout(100); n = g.locator("#z_nama input"); ok(n.count() == 4, "fitrah: 4 isian nama"); n.nth(0).fill("Ahmad"); n.nth(1).fill("Siti"); shot("u-fitrah"); g.click("#zk_bayar"); g.wait_for_selector("#d_pay"); ok("Zakat fitrah 4 jiwa: Ahmad, Siti" in g.inner_text(".prog-pill"), "nama keluarga ikut ke pembayaran"); g.keyboard.press("Escape")
+    a.goto(H + "/admin#berita"); a.wait_for_selector("text=Tulis dokumentasi"); a.click("text=Tulis dokumentasi"); a.wait_for_selector("#ar_wa"); ok(a.is_disabled("#ar_wa"), "admin: tanpa program, kabar terkunci"); a.select_option("#ar_camp", str(infak[0]["id"])); a.wait_for_timeout(400); ok(a.is_checked("#ar_wa") and "& kabari" in a.inner_text("#ar_pub") and "donatur akan menerima" in a.inner_text("#ar_wa_i"), "admin: centang otomatis + jumlah penerima")
+    a.fill("#ar_judul", "Laporan dari admin"); a.fill("#blks textarea", "Isi."); S and a.screenshot(path=S + "/a-laporan.png"); a.click("#ar_pub"); a.wait_for_timeout(700); ok("dikirim bertahap" in a.inner_text("#toast"), "admin: " + a.inner_text("#toast"))
+    a.goto(H + "/admin#pengaturan"); a.wait_for_selector("#s_rm1"); a.locator("#s_rm1").scroll_into_view_if_needed(); S and a.screenshot(path=S + "/a-atur.png"); a.fill("#s_fid", "70000"); a.click("#save"); a.wait_for_timeout(700); ok(cx.request.get(H + "/api/public/config").json()["fidyah_harian"] == 70000, "admin: tarif fidyah tersimpan"); q.put(H + "/api/admin/settings", data={"fidyah_harian": 65000})
+    ok(not err, f"tanpa galat halaman {err}"); b.close()
+sys.exit(1 if gagal else 0)
